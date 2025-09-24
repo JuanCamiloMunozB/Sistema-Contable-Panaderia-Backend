@@ -1,100 +1,82 @@
 [![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/GsgP_xZE)
 
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Descripción del Proyecto
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+**AplanchadosConAmor** es una empresa pastelera altamente reconocida con sede en la ciudad de Popayán. Actualmente, busca implementar un sistema de gestión y registro de ventas que refleje su compromiso con la excelencia y la profesionalidad. A continuación, se detallan las necesidades y características principales del sistema:
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Integrantes del Proyecto
 
-## Description
+- **Martín Gómez Caicedo** - [GitHub](https://github.com/Electromayonaise)
+- **Juan Camilo Muñoz** - [GitHub](https://github.com/JuanCamiloMunozB)
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Necesidades del Sistema
 
-## Project setup
+### Registro de Entradas
 
-```bash
-$ npm install
-```
+Los empleados deben poder registrar todas las transacciones que resultan en ingresos para la empresa. Cada empleado tiene una cuenta, con un usuario y una contraseña (mas adelante se especifica este requerimiento). Las entradas pueden ser ventas de productos o ingresos adicionales como comisiones o alquiler de equipos. Cada entrada tiene un conjunto de datos específicos que deben ser capturados para garantizar un seguimiento preciso y detallado de los ingresos.
 
-## Compile and run the project
+- **Ingreso**:
+  - Tipo de documento del cliente (opcional)
+  - Documento del cliente (opcional)
+  - Nombre del cliente
+  - Tipo de pago (contado o crédito)
+  - Medio de pago utilizado (de una lista predefinida)
+  - Valor de la transacción
+  - Detalles adicionales relevantes (opcional)
+  - Concepto del ingreso (de venta u otros conceptos))
+  - id del empleado que realiza los registros (se deduce del empleado que haya iniciado sesion en else)
 
-```bash
-# development
-$ npm run start
+### Registro de Salidas
 
-# watch mode
-$ npm run start:dev
+Este módulo gestiona todas las transacciones que implican la salida de fondos de la empresa. Esto incluye la adquisición de insumos necesarios para la producción y los gastos operativos. Es crucial que cada salida esté bien documentada con información detallada para asegurar la precisión en la contabilidad y la gestión de los recursos.
 
-# production mode
-$ npm run start:prod
-```
+- **Tipos de salidas**:
+  - Concepto de egreso (insumo, salida gerencia, gastos operativos cotidianos u otros)
+  - tipo de documento(a quien va dirijida la salida)
+  - Número de documento específico (a quien va dirijida la salida)
+  - Detalle adicional (opcional)
+  - Valor correspondiente
 
-## Run tests
+### Resúmenes Diarios
 
-```bash
-# unit tests
-$ npm run test
+El sistema debe generar un resumen diario que consolide toda la actividad financiera del día. Este resumen incluye detalles sobre las ventas al contado y a crédito, así como un balance general del día, destacando el saldo inicial, el saldo final, ingresos, egresos, y las ganancias. Este resumen es vital para ofrecer una visión clara y precisa del rendimiento financiero diario de la empresa. Se debe generar a partir de los movimientos registrados en el mismo día, dicho resumen se debe generar a partir de tanto los movimientos registrados individualmente en el sistema, o la carga de un archivo de excel con los movimientos.
 
-# e2e tests
-$ npm run test:e2e
+- **Información consolidada**:
+  - Total de ventas realizadas al contado
+  - Total de ventas a crédito
+- **Resumen del día**:
+  - Saldo inicial de fondos en caja
+  - Saldo final
+  - Ingresos totales generados
+  - Egresos totales efectuados
+  - Valores entregados a gerencia durante el día
+  - Ganancias totales
 
-# test coverage
-$ npm run test:cov
-```
+## Funcionalidades del Sistema
 
-## Deployment
+### Para Empleados
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+- **Registro de movimientos individuales** Los empleados deben poder registrar un movimiento en el día.
+- **Registro de conjunto de movimientos** los empleados deben poder registrar multiples movimientos en un solo formulario en excel, y tener la opcion de cargar
+- **Visualización de movimientos cargados** Los empleados deben poder vizualizar los movimientos que registraron, para saber si cometieron algún error, más no podrán editarlos.
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### Para Gerentes (más todas las funcionalidades de empleados)
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+- **Gestión de resúmenes diarios**:
+  - Visualización de resumenes diarios: El gerente debe poder ver la información generada por los movimientos cargados por los empleados en un día, es decir, el empleado simplemente carga los movimientos, mientras que el gerente ve los movimientos y el resumen diario.
+  - Descarga de resúmenes a archivos de Excel: El gerente debe poder descargar el resumen diario a un archivo de excel, que contiene tanto el resumen como los movimientos que lo generan
+  - Edición de movimientos: El gerente debe poder editar(agregar, eliminar o modificar) los movimientos, y por tanto el resumen diario. Esto es en caso de que un empleado reporte un error en el registro, y el gerente considere necesario su edición.
+- **Visualización contable**:
+  - Información contable separada por meses
+  - Gráficas que muestran ingresos, egresos y utilidades mensuales
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### Seguridad y Administración de Usuarios
 
-## Resources
+- **Necesidad de login**:
+  - El gerente registra a los empleados y puede cambiar sus credenciales: Nombre, apellido, cédula(nombre de usuario), contraseña. También tiene la opción de cargar una lista de excel con los datos de los empleados y crear los usuarios.
+  - El gerente tiene un usuario definido por el sistema
+- **Asociación entre movimiento y usuario que lo registra**:
+  - En caso de cargar un resumen diario completo, todos los movimientos se registran a nombre del usuario que llenó el resumen
+  - En caso de registrar un movimiento individual, el movimiento se asocia al usario que lo registra
 
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Este sistema de gestión y registro de ventas no solo servirá como una herramienta invaluable para el control financiero interno de AplanchadosConAmor, sino que también demostrará su compromiso continuo con la calidad, la transparencia y la eficiencia en todas sus operaciones comerciales.
