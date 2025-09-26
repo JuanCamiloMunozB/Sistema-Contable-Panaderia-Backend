@@ -5,7 +5,7 @@ import { PaymentType } from '../../../catalogs/payments/entities/payment-type.en
 import { User } from '../../../core/user/entities/user.entity';
 import { Person } from '../../person/entities/person.entity';
 
-@Entity('income')
+@Entity('incomes')
 export class Income {
   @PrimaryColumn()
   id: number;
