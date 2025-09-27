@@ -1,6 +1,10 @@
+/* eslint-disable @typescript-eslint/unbound-method */
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrivilegesGuard } from '../../common/guards/privileges.guard';
 import { SupabaseAuthGuard } from '../../common/guards/supabase-auth.guard';
+import type { ChangePasswordDto } from './dto/change-password.dto';
+import type { CreateUserDto } from './dto/create-user.dto';
+import type { UpdateUserDto } from './dto/update-user.dto';
 import { UserController } from './user.controller';
 import { UserService } from './user.service';
 
@@ -9,7 +13,7 @@ describe('UserController', () => {
   let service: jest.Mocked<UserService>;
 
   beforeEach(async () => {
-    const serviceMock: jest.Mocked<UserService> = {
+    const serviceMock: Partial<jest.Mocked<UserService>> = {
       create: jest.fn(),
       listUsers: jest.fn(),
       getUserById: jest.fn(),
@@ -18,7 +22,7 @@ describe('UserController', () => {
       importUsersFromExcel: jest.fn(),
       changePassword: jest.fn(),
       resetPassword: jest.fn(),
-    } as any;
+    };
 
     const moduleBuilder = Test.createTestingModule({
       controllers: [UserController],
@@ -27,13 +31,13 @@ describe('UserController', () => {
 
     const module: TestingModule = await moduleBuilder
       .overrideGuard(SupabaseAuthGuard)
-      .useValue({ canActivate: () => true })
+      .useValue({ canActivate: () => true as const })
       .overrideGuard(PrivilegesGuard)
-      .useValue({ canActivate: () => true })
+      .useValue({ canActivate: () => true as const })
       .compile();
 
     controller = module.get<UserController>(UserController);
-    service = module.get(UserService);
+    service = module.get<UserService>(UserService) as jest.Mocked<UserService>;
   });
 
   it('should be defined', () => {
@@ -41,13 +45,19 @@ describe('UserController', () => {
   });
 
   it('create should call service.create', async () => {
-    const dto = { email: 'a@b.c' } as any;
+    const dto: CreateUserDto = {
+      name: 'John',
+      lastName: 'Doe',
+      username: 'a@b.c',
+      password: 'secret',
+      roleId: 1,
+    };
     await controller.create(dto);
     expect(service.create).toHaveBeenCalledWith(dto);
   });
 
   it('findAll should call service.listUsers with parsed pagination/filter', async () => {
-    const query = { page: '2', size: '5', name: 'foo' } as any;
+    const query: Record<string, string> = { page: '2', size: '5', name: 'foo' };
     await controller.findAll(query);
     expect(service.listUsers).toHaveBeenCalled();
   });
@@ -58,7 +68,8 @@ describe('UserController', () => {
   });
 
   it('update should call service.update', async () => {
-    await controller.update(3, { name: 'z' } as any);
+    const dto: UpdateUserDto = { name: 'z' };
+    await controller.update(3, dto);
     expect(service.update).toHaveBeenCalledWith(3, { name: 'z' });
   });
 
@@ -68,13 +79,24 @@ describe('UserController', () => {
   });
 
   it('import should call service.importUsersFromExcel', async () => {
-    await controller.import({ buffer: Buffer.from('excel') } as any);
+    // crear un “file” solo con buffer, tipado sin usar `any`
+    const file = { buffer: Buffer.from('excel') } as Pick<
+      Express.Multer.File,
+      'buffer'
+    > as Express.Multer.File;
+
+    await controller.import(file);
     expect(service.importUsersFromExcel).toHaveBeenCalled();
   });
 
   it('changePassword should call service.changePassword', async () => {
-    await controller.changePassword(1, { current: 'a', next: 'b' } as any);
-    expect(service.changePassword).toHaveBeenCalledWith(1, { current: 'a', next: 'b' });
+    const dto: ChangePasswordDto = {
+      currentPassword: 'a',
+      newPassword: 'b',
+      confirmPassword: 'b',
+    };
+    await controller.changePassword(1, dto);
+    expect(service.changePassword).toHaveBeenCalledWith(1, dto);
   });
 
   it('resetPassword should call service.resetPassword', async () => {

@@ -15,6 +15,6 @@ export class PrivilegesGuard implements CanActivate {
 
     const req = ctx.switchToHttp().getRequest();
     const userPrivs: string[] = req.user?.privileges ?? [];
-    return required.every(r => userPrivs.includes(r));
+    return required.every((r) => userPrivs.includes(r));
   }
 }

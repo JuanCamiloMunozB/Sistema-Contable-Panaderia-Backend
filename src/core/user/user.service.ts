@@ -1,7 +1,13 @@
-import { BadRequestException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { ILike, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, Repository } from 'typeorm';
 import * as XLSX from 'xlsx';
 import { ImportResultDto } from '../../common/dto/import-result.dto';
 import { PagedResultDto } from '../../common/dto/paged-result.dto';
@@ -14,12 +20,21 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { UserFilterDto } from './dto/user-filter.dto';
 import { User } from './entities/user.entity';
 
+type ExcelRow = Partial<{
+  name: string;
+  lastName: string;
+  username: string; // email
+  role: string; // role name
+  roleId: number | string;
+  password: string;
+}>;
+
 @Injectable()
 export class UserService {
   constructor(
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     @InjectRepository(Role) private readonly roleRepo: Repository<Role>,
-    @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
+    @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient
   ) {}
 
   /**
@@ -100,7 +115,10 @@ export class UserService {
   }
 
   async getUserById(id: number): Promise<User> {
-    const user = await this.userRepo.findOne({ where: { id }, relations: { role: { privileges: true } } });
+    const user = await this.userRepo.findOne({
+      where: { id },
+      relations: { role: { privileges: true } },
+    });
     if (!user) throw new NotFoundException('User not found');
     return user;
   }
@@ -108,15 +126,17 @@ export class UserService {
   async listUsers(filter: UserFilterDto, pagination: PaginationDto): Promise<PagedResultDto<User>> {
     const page = Math.max(1, pagination.page ?? 1);
     const size = Math.min(100, Math.max(1, pagination.size ?? 10));
-    const where: any = {};
+
+    const where: FindOptionsWhere<User> = {};
 
     if (filter.search) {
-      // búsqueda simple por name/lastName/username
-      where['username'] = ILike(`%${filter.search}%`);
+      // búsqueda simple por username
+      (where as Record<string, unknown>).username = ILike(`%${filter.search}%`);
     }
-    if (filter.name) where['name'] = ILike(`%${filter.name}%`);
-    if (filter.lastName) where['lastName'] = ILike(`%${filter.lastName}%`);
-    if (filter.roleId) where['role'] = { id: filter.roleId };
+    if (filter.name) (where as Record<string, unknown>).name = ILike(`%${filter.name}%`);
+    if (filter.lastName)
+      (where as Record<string, unknown>).lastName = ILike(`%${filter.lastName}%`);
+    if (filter.roleId) (where as Record<string, unknown>).role = { id: filter.roleId };
 
     const [data, total] = await this.userRepo.findAndCount({
       where,
@@ -138,7 +158,7 @@ export class UserService {
 
     const wb = XLSX.read(fileBuffer, { type: 'buffer' });
     const sheetName = wb.SheetNames[0];
-    const rows: any[] = XLSX.utils.sheet_to_json(wb.Sheets[sheetName] || {}, { defval: '' });
+    const rows = XLSX.utils.sheet_to_json<ExcelRow>(wb.Sheets[sheetName] || {}, { defval: '' });
 
     // Cargar roles una vez
     const allRoles = await this.roleRepo.find();
@@ -157,7 +177,8 @@ export class UserService {
     // helper de password fuerte si no viene en Excel
     const strongTempPassword = () => {
       // 16+ chars con mayúsculas, minúsculas, dígitos y símbolos
-      const base = Math.random().toString(36).slice(-10) + Math.random().toString(36).toUpperCase().slice(-4);
+      const base =
+        Math.random().toString(36).slice(-10) + Math.random().toString(36).toUpperCase().slice(-4);
       return `Ch@nge_${Date.now()}_${base}!`;
     };
 
@@ -166,21 +187,25 @@ export class UserService {
       const excelRow = i + 2; // considera cabeceras
 
       try {
-        const name     = String(row.name || '').trim();
-        const lastName = String(row.lastName || '').trim();
-        const username = String(row.username || '').trim(); // email
-        const roleName = String(row.role || '').trim();
-        const roleIdIn = row.roleId !== undefined && row.roleId !== null && `${row.roleId}`.trim() !== ''
-          ? Number(row.roleId)
-          : undefined;
+        const name = String(row.name ?? '').trim();
+        const lastName = String(row.lastName ?? '').trim();
+        const username = String(row.username ?? '').trim(); // email
+        const roleName = String(row.role ?? '').trim();
+        const roleIdIn =
+          row.roleId !== undefined && row.roleId !== null && `${row.roleId}`.trim() !== ''
+            ? Number(row.roleId)
+            : undefined;
 
         // Permitir contraseñas en el Excel (columna "password")
-        const rawPassword = String(row.password || '').trim();
+        const rawPassword = String(row.password ?? '').trim();
         const password = rawPassword || strongTempPassword();
 
         if (!name || !lastName || !username) {
           result.skipped++;
-          result.errors.push({ row: excelRow, reason: 'Missing required fields: name, lastName, username' });
+          result.errors.push({
+            row: excelRow,
+            reason: 'Missing required fields: name, lastName, username',
+          });
           continue;
         }
 
@@ -198,7 +223,7 @@ export class UserService {
           result.skipped++;
           result.errors.push({
             row: excelRow,
-            reason: `Unknown role. Provide "role" (name) or "roleId".`,
+            reason: 'Unknown role. Provide "role" (name) or "roleId".',
           });
           continue;
         }
@@ -212,7 +237,6 @@ export class UserService {
         }
 
         // Crear en Supabase Auth (admin)
-        // Confirmamos email para poder usar inmediatamente las credenciales del Excel
         const { data: created, error: createErr } = await this.supabase.auth.admin.createUser({
           email: username,
           password,
@@ -241,9 +265,10 @@ export class UserService {
 
         result.created++;
         result.entities!.push(saved);
-      } catch (e: any) {
+      } catch (e: unknown) {
+        const reason = e instanceof Error ? e.message : 'unknown';
         result.skipped++;
-        result.errors.push({ row: excelRow, reason: e?.message ?? 'unknown' });
+        result.errors.push({ row: excelRow, reason });
       }
     }
 
@@ -281,15 +306,10 @@ export class UserService {
     const user = await this.userRepo.findOne({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
 
-    // generar link de recuperación
-
-    const { data, error } = await this.supabase.auth.admin.generateLink({
+    const { error } = await this.supabase.auth.admin.generateLink({
       type: 'recovery',
       email: user.username,
     });
     if (error) throw new BadRequestException(`Supabase generateLink failed: ${error.message}`);
-
-  
-    void data;
   }
 }

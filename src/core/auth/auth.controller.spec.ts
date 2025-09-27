@@ -1,15 +1,17 @@
+/* eslint-disable @typescript-eslint/unbound-method */
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrivilegesGuard } from '../../common/guards/privileges.guard';
 import { SupabaseAuthGuard } from '../../common/guards/supabase-auth.guard';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { LoginDto } from './dto/login.dto';
 
 describe('AuthController', () => {
   let controller: AuthController;
   let service: jest.Mocked<AuthService>;
 
   beforeEach(async () => {
-    const serviceMock: jest.Mocked<AuthService> = {
+    const serviceMock: Partial<jest.Mocked<AuthService>> = {
       login: jest.fn(),
       refreshToken: jest.fn(),
       logout: jest.fn(),
@@ -22,7 +24,7 @@ describe('AuthController', () => {
       assignPrivilegeToRole: jest.fn(),
       removePrivilegeFromRole: jest.fn(),
       hasPrivilege: jest.fn(),
-    } as any;
+    };
 
     const moduleBuilder = Test.createTestingModule({
       controllers: [AuthController],
@@ -31,13 +33,13 @@ describe('AuthController', () => {
 
     const module: TestingModule = await moduleBuilder
       .overrideGuard(SupabaseAuthGuard)
-      .useValue({ canActivate: () => true })
+      .useValue({ canActivate: () => true as const })
       .overrideGuard(PrivilegesGuard)
-      .useValue({ canActivate: () => true })
+      .useValue({ canActivate: () => true as const })
       .compile();
 
     controller = module.get<AuthController>(AuthController);
-    service = module.get(AuthService);
+    service = module.get<AuthService>(AuthService) as jest.Mocked<AuthService>;
   });
 
   it('should be defined', () => {
@@ -45,7 +47,7 @@ describe('AuthController', () => {
   });
 
   it('login should call service.login', async () => {
-    const dto = { email: 'a@b.c', password: 'secret' } as any;
+    const dto: LoginDto = { username: 'a@b.c', password: 'secret' };
     await controller.login(dto);
     expect(service.login).toHaveBeenCalledWith(dto);
   });

@@ -1,6 +1,20 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 
-export const CurrentUser = createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
-  const req = ctx.switchToHttp().getRequest();
-  return req.user ?? null;
-});
+type CurrentUserShape = {
+  id: number;
+  username: string;
+  role: string | null;
+  privileges: string[];
+  authUserId: string;
+} | null;
+
+type RequestWithUser = {
+  user?: Exclude<CurrentUserShape, null>;
+};
+
+export const CurrentUser = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): CurrentUserShape => {
+    const req = ctx.switchToHttp().getRequest<RequestWithUser>();
+    return req.user ?? null;
+  }
+);

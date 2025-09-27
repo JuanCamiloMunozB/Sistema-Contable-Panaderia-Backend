@@ -52,7 +52,7 @@ describe('AuthService', () => {
     expect(service).toBeDefined();
   });
 
-  // smoke tests for public methods 
+  // smoke tests for public methods
   it('should expose public API methods', () => {
     expect(typeof service.login).toBe('function');
     expect(typeof service.refreshToken).toBe('function');

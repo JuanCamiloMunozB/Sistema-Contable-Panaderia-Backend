@@ -28,7 +28,7 @@ describe('UserService', () => {
       providers: [
         UserService,
         { provide: getRepositoryToken(User), useFactory: repositoryMockFactory },
-        { provide: getRepositoryToken(Role), useFactory: repositoryMockFactory }, 
+        { provide: getRepositoryToken(Role), useFactory: repositoryMockFactory },
         {
           provide: SUPABASE_CLIENT,
           useValue: {

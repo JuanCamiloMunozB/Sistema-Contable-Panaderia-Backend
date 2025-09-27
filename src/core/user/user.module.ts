@@ -9,10 +9,7 @@ import { UserService } from './user.service';
 @Module({
   imports: [TypeOrmModule.forFeature([User, Role])],
   controllers: [UserController],
-  providers: [
-    UserService,
-    { provide: SUPABASE_CLIENT, useFactory: supabaseClientFactory },
-  ],
+  providers: [UserService, { provide: SUPABASE_CLIENT, useFactory: supabaseClientFactory }],
   exports: [UserService],
 })
 export class UserModule {}

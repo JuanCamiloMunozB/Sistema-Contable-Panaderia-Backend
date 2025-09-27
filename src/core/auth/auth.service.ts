@@ -1,4 +1,10 @@
-import { Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Repository } from 'typeorm';
@@ -7,8 +13,6 @@ import { User } from '../user/entities/user.entity';
 import { LoginDto } from './dto/login.dto';
 import { Privilege } from './entities/privilege.entity';
 import { Role } from './entities/role.entity';
-import { Logger } from '@nestjs/common';
-
 
 @Injectable()
 export class AuthService {
@@ -17,7 +21,7 @@ export class AuthService {
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     @InjectRepository(Role) private readonly roleRepo: Repository<Role>,
     @InjectRepository(Privilege) private readonly privRepo: Repository<Privilege>,
-    @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
+    @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient
   ) {}
 
   /**
@@ -72,11 +76,12 @@ export class AuthService {
   /**
    * Logs out a user.
    * Nota: Supabase no expone invalidación global por admin para todos los dispositivos;
-   * el logout es típicamente client-side (borrar tokens). Aquí dejamos un no-op seguro.
+   * el logout es típicamente client-side (borrar tokens). Aquí usamos signOut() como no-op seguro.
    */
-  async logout(_userId: number): Promise<void> {
-    // no-op server-side; manejar en el cliente borrando access/refresh token
-    return;
+  async logout(userId: number): Promise<void> {
+    // marcar el parámetro como usado para eslint y dejar rastro en logs
+    this.logger.debug({ where: 'auth.logout', userId });
+    await this.supabase.auth.signOut();
   }
 
   async listRoles(): Promise<Role[]> {
@@ -114,8 +119,9 @@ export class AuthService {
     const user = await this.userRepo.findOne({ where: { id: userId }, relations: { role: true } });
     if (!user) throw new NotFoundException('User not found');
     if (!user.role || user.role.id !== roleId) return; // nada que remover
-    user.role = null as any;
-    await this.userRepo.save(user);
+
+    // Evita asignaciones `any`: usa la API de relaciones de TypeORM
+    await this.userRepo.createQueryBuilder().relation(User, 'role').of(user).set(null);
   }
 
   async assignPrivilegeToRole(roleId: number, privilegeId: number): Promise<void> {
@@ -134,7 +140,10 @@ export class AuthService {
   }
 
   async removePrivilegeFromRole(roleId: number, privilegeId: number): Promise<void> {
-    const role = await this.roleRepo.findOne({ where: { id: roleId }, relations: { privileges: true } });
+    const role = await this.roleRepo.findOne({
+      where: { id: roleId },
+      relations: { privileges: true },
+    });
     if (!role) throw new NotFoundException('Role not found');
 
     role.privileges = (role.privileges ?? []).filter((p) => p.id !== privilegeId);

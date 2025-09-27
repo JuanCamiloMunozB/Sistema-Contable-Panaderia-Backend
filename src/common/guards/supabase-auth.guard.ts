@@ -1,4 +1,10 @@
-import { CanActivate, ExecutionContext, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -12,7 +18,7 @@ export class SupabaseAuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
-    @InjectRepository(User) private readonly userRepo: Repository<User>,
+    @InjectRepository(User) private readonly userRepo: Repository<User>
   ) {}
 
   private extractToken(req: any): string | null {
@@ -28,7 +34,7 @@ export class SupabaseAuthGuard implements CanActivate {
       ctx.getHandler(),
       ctx.getClass(),
     ]);
-    
+
     if (isPublic) return true;
     const req = ctx.switchToHttp().getRequest();
     const token = this.extractToken(req);
@@ -39,14 +45,17 @@ export class SupabaseAuthGuard implements CanActivate {
 
     // mapear al perfil local por authUserId
     const authUserId = data.user.id;
-    const user = await this.userRepo.findOne({ where: { authUserId }, relations: { role: { privileges: true } } });
+    const user = await this.userRepo.findOne({
+      where: { authUserId },
+      relations: { role: { privileges: true } },
+    });
     if (!user) throw new UnauthorizedException('Profile not found');
 
     req.user = {
       id: user.id,
       username: user.username,
       role: user.role?.name ?? null,
-      privileges: (user.role?.privileges ?? []).map(p => p.name),
+      privileges: (user.role?.privileges ?? []).map((p) => p.name),
       authUserId,
     };
     return true;

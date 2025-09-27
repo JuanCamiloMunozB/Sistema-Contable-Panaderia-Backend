@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule, TypeOrmModuleOptions } from '@nestjs/typeorm';
+import type { TlsOptions } from 'tls';
 
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -25,13 +26,12 @@ import { TransactionsModule } from './transactions/transactions.module';
       useFactory: (config: ConfigService): TypeOrmModuleOptions => {
         const url = (config.get<string>('DB_URL_POOLER') ?? '').trim();
 
-        console.log(
-          '[DB URL CONFIG - POOLER]',
-          url.replace(/(\/\/[^:]+:)[^@]+@/, '$1*****@')
-        );
+        // Oculta la password en logs
 
-        // SSL laxo para evitar problemas con certificados autofirmados
-        const ssl = { rejectUnauthorized: false } as any;
+        console.log('[DB URL CONFIG - POOLER]', url.replace(/(\/\/[^:]+:)[^@]+@/, '$1*****@'));
+
+        // SSL laxo para entornos con certificados autofirmados
+        const ssl: TlsOptions = { rejectUnauthorized: false };
 
         return {
           type: 'postgres',

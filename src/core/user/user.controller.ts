@@ -1,5 +1,13 @@
 import {
-  Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Query,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Post,
+  Put,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -27,19 +35,19 @@ export class UserController {
     return this.userService.create(createUserDto);
   }
 
-    @Get()
+  @Get()
   @RequirePrivileges('MANAGE_USERS')
-  findAll(@Query() query: Record<string, any>) {
+  findAll(@Query() query: Record<string, string> = {}) {
     // Pagination: defaults
     const pagination: PaginationDto = {
       page: query.page ? Number(query.page) : 1,
       size: query.size ? Number(query.size) : 10,
     };
 
-    // Filter: limpia y convierte solo campos permitidos por el DTO
+    // Filter: convierte solo campos permitidos por el DTO
     const filter = plainToInstance(UserFilterDto, query, {
       enableImplicitConversion: true,
-      excludeExtraneousValues: true, 
+      excludeExtraneousValues: true,
     });
 
     return this.userService.listUsers(filter, pagination);
@@ -66,7 +74,7 @@ export class UserController {
   @Post('import')
   @RequirePrivileges('MANAGE_USERS')
   @UseInterceptors(FileInterceptor('file'))
-  import(@UploadedFile() file: any) {
+  import(@UploadedFile() file: Express.Multer.File) {
     return this.userService.importUsersFromExcel(file?.buffer);
   }
 
