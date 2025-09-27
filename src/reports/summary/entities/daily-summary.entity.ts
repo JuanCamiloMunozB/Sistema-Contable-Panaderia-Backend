@@ -1,7 +1,7 @@
 import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
 
-@Entity('daily_reports')
-export class DailyReport {
+@Entity('daily_summaries')
+export class DailySummary {
   @PrimaryColumn()
   id: number;
 

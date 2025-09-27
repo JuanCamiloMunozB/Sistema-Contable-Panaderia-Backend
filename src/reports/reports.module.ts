@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
-import { ReportsService } from './reports.service';
-import { ReportsController } from './reports.controller';
+import { ExcelModule } from './excel/excel.module';
+import { ReportsController } from './summary/summary.controller';
+import { SummaryService } from './summary/summary.service';
 
 @Module({
+  imports: [ExcelModule],
   controllers: [ReportsController],
-  providers: [ReportsService],
+  providers: [SummaryService],
 })
 export class ReportsModule {}
