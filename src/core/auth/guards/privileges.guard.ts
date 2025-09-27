@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
-import { PRIVS_KEY } from '../decorators/require-privileges.decorator';
+import { PRIVS_KEY } from '../../../common/decorators/require-privileges.decorator';
 
 type SafeUser = { privileges?: string[] } | undefined;
 type RequestWithUser = Request & { user?: SafeUser };

@@ -1,8 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { SUPABASE_CLIENT } from '../../supabase/supabase.client';
 import { Role } from '../auth/entities/role.entity';
-import { SUPABASE_CLIENT } from '../supabase.client';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 
