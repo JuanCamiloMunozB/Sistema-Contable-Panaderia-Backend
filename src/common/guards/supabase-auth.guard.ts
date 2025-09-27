@@ -8,10 +8,25 @@ import {
 import { Reflector } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Request } from 'express';
 import { Repository } from 'typeorm';
 import { SUPABASE_CLIENT } from '../../core/supabase.client';
 import { User } from '../../core/user/entities/user.entity';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+
+type AuthUserShape = {
+  id: string;
+};
+
+type RequestUserPayload = {
+  id: number;
+  username: string;
+  role: string | null;
+  privileges: string[];
+  authUserId: string;
+};
+
+type RequestWithUser = Request & { user?: RequestUserPayload };
 
 @Injectable()
 export class SupabaseAuthGuard implements CanActivate {
@@ -21,8 +36,8 @@ export class SupabaseAuthGuard implements CanActivate {
     @InjectRepository(User) private readonly userRepo: Repository<User>
   ) {}
 
-  private extractToken(req: any): string | null {
-    const auth = req.headers['authorization'] || req.headers['Authorization'];
+  private extractToken(req: Request): string | null {
+    const auth = req.headers['authorization'];
     if (!auth || typeof auth !== 'string') return null;
     const [type, token] = auth.split(' ');
     if (type?.toLowerCase() !== 'bearer' || !token) return null;
@@ -36,15 +51,18 @@ export class SupabaseAuthGuard implements CanActivate {
     ]);
 
     if (isPublic) return true;
-    const req = ctx.switchToHttp().getRequest();
+
+    const req = ctx.switchToHttp().getRequest<RequestWithUser>();
     const token = this.extractToken(req);
     if (!token) throw new UnauthorizedException('Missing Bearer token');
 
-    const { data, error } = await this.supabase.auth.getUser(token);
-    if (error || !data?.user) throw new UnauthorizedException('Invalid or expired token');
+    const resp = await this.supabase.auth.getUser(token);
+    if (resp.error || !resp.data?.user) {
+      throw new UnauthorizedException('Invalid or expired token');
+    }
 
     // mapear al perfil local por authUserId
-    const authUserId = data.user.id;
+    const authUserId = (resp.data.user as AuthUserShape).id;
     const user = await this.userRepo.findOne({
       where: { authUserId },
       relations: { role: { privileges: true } },
@@ -58,6 +76,7 @@ export class SupabaseAuthGuard implements CanActivate {
       privileges: (user.role?.privileges ?? []).map((p) => p.name),
       authUserId,
     };
+
     return true;
   }
 }

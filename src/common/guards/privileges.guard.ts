@@ -1,6 +1,10 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { Request } from 'express';
 import { PRIVS_KEY } from '../decorators/require-privileges.decorator';
+
+type SafeUser = { privileges?: string[] } | undefined;
+type RequestWithUser = Request & { user?: SafeUser };
 
 @Injectable()
 export class PrivilegesGuard implements CanActivate {
@@ -13,8 +17,8 @@ export class PrivilegesGuard implements CanActivate {
     ]);
     if (!required || required.length === 0) return true;
 
-    const req = ctx.switchToHttp().getRequest();
-    const userPrivs: string[] = req.user?.privileges ?? [];
+    const req = ctx.switchToHttp().getRequest<RequestWithUser>();
+    const userPrivs: string[] = Array.isArray(req.user?.privileges) ? req.user.privileges : [];
     return required.every((r) => userPrivs.includes(r));
   }
 }
