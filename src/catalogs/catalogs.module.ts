@@ -4,5 +4,6 @@ import { PaymentsModule } from './payments/payments.module';
 
 @Module({
   imports: [PaymentsModule, ConceptsModule],
+  exports: [PaymentsModule, ConceptsModule],
 })
 export class CatalogsModule {}

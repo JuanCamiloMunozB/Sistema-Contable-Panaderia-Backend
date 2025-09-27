@@ -1,15 +1,23 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { ExpenseConcept } from './entities/expense-concept.entity';
 import { IncomeConcept } from './entities/income-concept.entity';
 
 @Injectable()
 export class ConceptsService {
+  constructor(
+    @InjectRepository(ExpenseConcept)
+    private expenseConceptRepository: Repository<ExpenseConcept>,
+    @InjectRepository(IncomeConcept)
+    private incomeConceptRepository: Repository<IncomeConcept>
+  ) {}
   /**
    * Gets all expense concepts
    * @returns Array of expense concepts
    */
   async findAllExpenseConcepts(): Promise<ExpenseConcept[]> {
-    throw new Error('Not implemented');
+    return await this.expenseConceptRepository.find();
   }
 
   /**
@@ -18,7 +26,11 @@ export class ConceptsService {
    * @returns Expense concept
    */
   async findExpenseConceptByCode(code: number): Promise<ExpenseConcept> {
-    throw new Error('Not implemented');
+    const concept = await this.expenseConceptRepository.findOne({ where: { code } });
+    if (!concept) {
+      throw new NotFoundException('Expense concept not found');
+    }
+    return concept;
   }
 
   /**
@@ -26,7 +38,7 @@ export class ConceptsService {
    * @returns Array of income concepts
    */
   async findAllIncomeConcepts(): Promise<IncomeConcept[]> {
-    throw new Error('Not implemented');
+    return await this.incomeConceptRepository.find();
   }
 
   /**
@@ -35,6 +47,10 @@ export class ConceptsService {
    * @returns Income concept
    */
   async findIncomeConceptByCode(code: number): Promise<IncomeConcept> {
-    throw new Error('Not implemented');
+    const concept = await this.incomeConceptRepository.findOne({ where: { code } });
+    if (!concept) {
+      throw new NotFoundException('Income concept not found');
+    }
+    return concept;
   }
 }
