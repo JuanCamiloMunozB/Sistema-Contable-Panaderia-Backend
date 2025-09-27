@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { Repository } from 'typeorm';
+import { SUPABASE_CLIENT } from '../supabase.client';
 import { User } from '../user/entities/user.entity';
 import { LoginDto } from './dto/login.dto';
 import { Privilege } from './entities/privilege.entity';
@@ -6,119 +10,139 @@ import { Role } from './entities/role.entity';
 
 @Injectable()
 export class AuthService {
+  constructor(
+    @InjectRepository(User) private readonly userRepo: Repository<User>,
+    @InjectRepository(Role) private readonly roleRepo: Repository<Role>,
+    @InjectRepository(Privilege) private readonly privRepo: Repository<Privilege>,
+    @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
+  ) {}
+
   /**
-   * Validates user credentials
-   * @param username User username
-   * @param password User password
-   * @returns User if valid, null otherwise
+   * Validates user credentials against Supabase Auth.
+   * We assume username is the email.
    */
   async validateUser(username: string, password: string): Promise<User | null> {
-    throw new Error('Not implemented');
+    const { data, error } = await this.supabase.auth.signInWithPassword({
+      email: username,
+      password,
+    });
+    if (error || !data.user) return null;
+
+    // Buscar nuestro usuario (perfil) por authUserId
+    const authUserId = data.user.id;
+    const user = await this.userRepo.findOne({
+      where: { authUserId },
+      relations: { role: { privileges: true } },
+    });
+    return user ?? null;
   }
 
   /**
-   * Logs in a user
-   * @param dto Login data
-   * @returns Access token and optional refresh token
+   * Logs in a user using Supabase Auth and returns tokens.
    */
   async login(dto: LoginDto): Promise<{ accessToken: string; refreshToken?: string }> {
-    throw new Error('Not implemented');
+    const { data, error } = await this.supabase.auth.signInWithPassword({
+      email: dto.username,
+      password: dto.password,
+    });
+    if (error || !data.session) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    return {
+      accessToken: data.session.access_token,
+      refreshToken: data.session.refresh_token ?? undefined,
+    };
   }
 
   /**
-   * Refreshes access token
-   * @param token Refresh token
-   * @returns New access token
+   * Refreshes access token using Supabase refresh token.
    */
   async refreshToken(token: string): Promise<{ accessToken: string }> {
-    throw new Error('Not implemented');
+    const { data, error } = await this.supabase.auth.refreshSession({ refresh_token: token });
+    if (error || !data.session) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+    return { accessToken: data.session.access_token };
   }
 
   /**
-   * Logs out a user
-   * @param userId User ID
+   * Logs out a user.
+   * Nota: Supabase no expone invalidación global por admin para todos los dispositivos;
+   * el logout es típicamente client-side (borrar tokens). Aquí dejamos un no-op seguro.
    */
-  async logout(userId: number): Promise<void> {
-    throw new Error('Not implemented');
+  async logout(_userId: number): Promise<void> {
+    // no-op server-side; manejar en el cliente borrando access/refresh token
+    return;
   }
 
-  /**
-   * Lists all roles
-   * @returns Array of roles
-   */
   async listRoles(): Promise<Role[]> {
-    throw new Error('Not implemented');
+    return this.roleRepo.find({ relations: { privileges: true } });
   }
 
-  /**
-   * Gets a role by ID
-   * @param id Role ID
-   * @returns Role
-   */
   async getRole(id: number): Promise<Role> {
-    throw new Error('Not implemented');
+    const role = await this.roleRepo.findOne({ where: { id }, relations: { privileges: true } });
+    if (!role) throw new NotFoundException('Role not found');
+    return role;
   }
 
-  /**
-   * Lists all privileges
-   * @returns Array of privileges
-   */
   async listPrivileges(): Promise<Privilege[]> {
-    throw new Error('Not implemented');
+    return this.privRepo.find();
   }
 
-  /**
-   * Gets a privilege by ID
-   * @param id Privilege ID
-   * @returns Privilege
-   */
   async getPrivilege(id: number): Promise<Privilege> {
-    throw new Error('Not implemented');
+    const priv = await this.privRepo.findOne({ where: { id } });
+    if (!priv) throw new NotFoundException('Privilege not found');
+    return priv;
   }
 
-  /**
-   * Assigns a role to a user
-   * @param userId User ID
-   * @param roleId Role ID
-   */
   async assignRoleToUser(userId: number, roleId: number): Promise<void> {
-    throw new Error('Not implemented');
+    const [user, role] = await Promise.all([
+      this.userRepo.findOne({ where: { id: userId } }),
+      this.roleRepo.findOne({ where: { id: roleId } }),
+    ]);
+    if (!user) throw new NotFoundException('User not found');
+    if (!role) throw new NotFoundException('Role not found');
+    user.role = role;
+    await this.userRepo.save(user);
   }
 
-  /**
-   * Removes a role from a user
-   * @param userId User ID
-   * @param roleId Role ID
-   */
   async removeRoleFromUser(userId: number, roleId: number): Promise<void> {
-    throw new Error('Not implemented');
+    const user = await this.userRepo.findOne({ where: { id: userId }, relations: { role: true } });
+    if (!user) throw new NotFoundException('User not found');
+    if (!user.role || user.role.id !== roleId) return; // nada que remover
+    user.role = null as any;
+    await this.userRepo.save(user);
   }
 
-  /**
-   * Assigns a privilege to a role
-   * @param roleId Role ID
-   * @param privilegeId Privilege ID
-   */
   async assignPrivilegeToRole(roleId: number, privilegeId: number): Promise<void> {
-    throw new Error('Not implemented');
+    const [role, priv] = await Promise.all([
+      this.roleRepo.findOne({ where: { id: roleId }, relations: { privileges: true } }),
+      this.privRepo.findOne({ where: { id: privilegeId } }),
+    ]);
+    if (!role) throw new NotFoundException('Role not found');
+    if (!priv) throw new NotFoundException('Privilege not found');
+
+    const has = role.privileges?.some((p) => p.id === privilegeId);
+    if (!has) {
+      role.privileges = [...(role.privileges ?? []), priv];
+      await this.roleRepo.save(role);
+    }
   }
 
-  /**
-   * Removes a privilege from a role
-   * @param roleId Role ID
-   * @param privilegeId Privilege ID
-   */
   async removePrivilegeFromRole(roleId: number, privilegeId: number): Promise<void> {
-    throw new Error('Not implemented');
+    const role = await this.roleRepo.findOne({ where: { id: roleId }, relations: { privileges: true } });
+    if (!role) throw new NotFoundException('Role not found');
+
+    role.privileges = (role.privileges ?? []).filter((p) => p.id !== privilegeId);
+    await this.roleRepo.save(role);
   }
 
-  /**
-   * Checks if a user has a specific privilege
-   * @param userId User ID
-   * @param privilegeName Privilege name
-   * @returns True if user has privilege, false otherwise
-   */
   async hasPrivilege(userId: number, privilegeName: string): Promise<boolean> {
-    throw new Error('Not implemented');
+    const user = await this.userRepo.findOne({
+      where: { id: userId },
+      relations: { role: { privileges: true } },
+    });
+    if (!user || !user.role) return false;
+    return (user.role.privileges ?? []).some((p) => p.name === privilegeName);
   }
 }
