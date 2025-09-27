@@ -1,15 +1,13 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
+import { Public } from '../../common/decorators/public.decorator';
+import { RequirePrivileges } from '../../common/decorators/require-privileges.decorator';
+import { PrivilegesGuard } from '../../common/guards/privileges.guard';
+import { SupabaseAuthGuard } from '../../common/guards/supabase-auth.guard';
 import { AuthService } from './auth.service';
-import { Public } from './decorators/public.decorator';
-import { RequirePrivileges } from './decorators/require-privileges.decorator';
-import { RequireRoles } from './decorators/require-roles.decorator';
 import { LoginDto } from './dto/login.dto';
-import { PrivilegesGuard } from './guards/privileges.guard';
-import { RolesGuard } from './guards/roles.guard';
-import { SupabaseAuthGuard } from './guards/supabase-auth.guard';
 
 @Controller('auth')
-@UseGuards(SupabaseAuthGuard, RolesGuard, PrivilegesGuard)
+@UseGuards(SupabaseAuthGuard, PrivilegesGuard)
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
@@ -35,28 +33,24 @@ export class AuthController {
 
   // Solo admin o privilegio de lectura de catálogos de seguridad
   @Get('roles')
-  @RequireRoles('admin')
   @RequirePrivileges('MANAGE_USERS')
   listRoles() {
     return this.authService.listRoles();
   }
 
   @Get('roles/:id')
-  @RequireRoles('admin')
   @RequirePrivileges('MANAGE_USERS')
   getRole(@Param('id', ParseIntPipe) id: number) {
     return this.authService.getRole(id);
   }
 
   @Get('privileges')
-  @RequireRoles('admin')
   @RequirePrivileges('MANAGE_USERS')
   listPrivileges() {
     return this.authService.listPrivileges();
   }
 
   @Get('privileges/:id')
-  @RequireRoles('admin')
   @RequirePrivileges('MANAGE_USERS')
   getPrivilege(@Param('id', ParseIntPipe) id: number) {
     return this.authService.getPrivilege(id);
@@ -64,7 +58,6 @@ export class AuthController {
 
   // Administración de roles/privilegios
   @Post('users/:userId/roles/:roleId')
-  @RequireRoles('admin')
   @RequirePrivileges('MANAGE_USERS')
   assignRoleToUser(
     @Param('userId', ParseIntPipe) userId: number,
@@ -74,7 +67,6 @@ export class AuthController {
   }
 
   @Post('users/:userId/roles/:roleId/remove')
-  @RequireRoles('admin')
   @RequirePrivileges('MANAGE_USERS')
   removeRoleFromUser(
     @Param('userId', ParseIntPipe) userId: number,
@@ -84,7 +76,6 @@ export class AuthController {
   }
 
   @Post('roles/:roleId/privileges/:privilegeId')
-  @RequireRoles('admin')
   @RequirePrivileges('MANAGE_USERS')
   assignPrivilegeToRole(
     @Param('roleId', ParseIntPipe) roleId: number,
@@ -94,7 +85,6 @@ export class AuthController {
   }
 
   @Post('roles/:roleId/privileges/:privilegeId/remove')
-  @RequireRoles('admin')
   @RequirePrivileges('MANAGE_USERS')
   removePrivilegeFromRole(
     @Param('roleId', ParseIntPipe) roleId: number,
@@ -105,7 +95,6 @@ export class AuthController {
 
   // Consulta de privilegio
   @Get('users/:userId/privileges/:privilegeName/check')
-  @RequireRoles('admin')
   @RequirePrivileges('MANAGE_USERS')
   hasPrivilege(
     @Param('userId', ParseIntPipe) userId: number,

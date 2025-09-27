@@ -6,12 +6,10 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { plainToInstance } from 'class-transformer';
+import { RequirePrivileges } from '../../common/decorators/require-privileges.decorator';
 import { PaginationDto } from '../../common/dto/pagination.dto';
-import { RequirePrivileges } from '../auth/decorators/require-privileges.decorator';
-import { RequireRoles } from '../auth/decorators/require-roles.decorator';
-import { PrivilegesGuard } from '../auth/guards/privileges.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
-import { SupabaseAuthGuard } from '../auth/guards/supabase-auth.guard';
+import { PrivilegesGuard } from '../../common/guards/privileges.guard';
+import { SupabaseAuthGuard } from '../../common/guards/supabase-auth.guard';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -19,12 +17,11 @@ import { UserFilterDto } from './dto/user-filter.dto';
 import { UserService } from './user.service';
 
 @Controller('user')
-@UseGuards(SupabaseAuthGuard, RolesGuard, PrivilegesGuard)
+@UseGuards(SupabaseAuthGuard, PrivilegesGuard)
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
   @Post()
-  @RequireRoles('admin')
   @RequirePrivileges('MANAGE_USERS')
   create(@Body() createUserDto: CreateUserDto) {
     return this.userService.create(createUserDto);
@@ -61,14 +58,12 @@ export class UserController {
   }
 
   @Delete(':id')
-  @RequireRoles('admin')
   @RequirePrivileges('MANAGE_USERS')
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.userService.remove(id);
   }
 
   @Post('import')
-  @RequireRoles('admin')
   @RequirePrivileges('MANAGE_USERS')
   @UseInterceptors(FileInterceptor('file'))
   import(@UploadedFile() file: any) {
@@ -82,7 +77,6 @@ export class UserController {
   }
 
   @Post(':id/reset-password')
-  @RequireRoles('admin')
   @RequirePrivileges('MANAGE_USERS')
   resetPassword(@Param('id', ParseIntPipe) id: number) {
     return this.userService.resetPassword(id);

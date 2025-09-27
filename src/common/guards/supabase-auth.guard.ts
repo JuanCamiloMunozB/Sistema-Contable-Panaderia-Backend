@@ -3,8 +3,8 @@ import { Reflector } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Repository } from 'typeorm';
-import { SUPABASE_CLIENT } from '../../supabase.client';
-import { User } from '../../user/entities/user.entity';
+import { SUPABASE_CLIENT } from '../../core/supabase.client';
+import { User } from '../../core/user/entities/user.entity';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
 @Injectable()
