@@ -1,0 +1,289 @@
+{
+  "info": {
+    "name": "Supabase Auth + Users E2E",
+    "_postman_id": "c3f5f9c0-42a2-4fcb-9df4-9a44eaa12345",
+    "description": "End-to-end tests for authentication, roles/privileges and user CRUD using Supabase Auth + local users table.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "login_email", "value": "agazazaca@gmail.com" },
+    { "key": "login_password", "value": "martin" },
+    { "key": "new_user_email", "value": "new.user@example.com" },
+    { "key": "new_user_password", "value": "ChangeMe!123" },
+    { "key": "new_user_role_id", "value": "1" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "createdUserId", "value": "" },
+    { "key": "import_file", "value": "./usuarios_prueba.xlsx" }
+  ],
+  "item": [
+    {
+      "name": "00 Health - DB Ping",
+      "request": { "method": "GET", "url": "{{baseUrl}}/db/ping" },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.code === 200);",
+              "pm.test('Response has now', () => pm.response.json().now);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Auth - Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\":\"{{login_email}}\",\"password\":\"{{login_password}}\"}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200/201', () => [200,201].includes(pm.response.code));",
+              "const json = pm.response.json();",
+              "pm.expect(json.accessToken).to.be.a('string');",
+              "pm.environment.set('accessToken', json.accessToken);",
+              "if (json.refreshToken) pm.environment.set('refreshToken', json.refreshToken);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 Auth - Refresh (optional)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"token\":\"{{refreshToken}}\"}" },
+        "url": "{{baseUrl}}/auth/refresh"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.environment.get('refreshToken')) {",
+              "  pm.test('Status 200', () => pm.response.code === 200);",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.accessToken).to.be.a('string');",
+              "  pm.environment.set('accessToken', json.accessToken);",
+              "} else {",
+              "  pm.test('Skipped - no refreshToken', () => true);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 Roles - List",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/auth/roles"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Status 200', () => pm.response.code === 200);"],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "21 Privileges - List",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/auth/privileges"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Status 200', () => pm.response.code === 200);"],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "30 Users - Create",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Ada\",\"lastName\":\"Lovelace\",\"username\":\"{{new_user_email}}\",\"password\":\"{{new_user_password}}\",\"roleId\":{{new_user_role_id}}}"
+        },
+        "url": "{{baseUrl}}/user"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200/201', () => [200,201].includes(pm.response.code));",
+              "const json = pm.response.json();",
+              "pm.environment.set('createdUserId', json.id);",
+              "pm.expect(json.authUserId).to.be.a('string');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "31 Users - List",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/user?page=1&size=10"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.code === 200);",
+              "const j = pm.response.json();",
+              "pm.expect(j.data).to.be.an('array');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "32 Users - Get by Id",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/user/{{createdUserId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Status 200', () => pm.response.code === 200);"],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "33 Users - Update",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"name\":\"Ada\",\"lastName\":\"Byron\"}" },
+        "url": "{{baseUrl}}/user/{{createdUserId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Status 200', () => pm.response.code === 200);"],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "34 Users - Reset Password (admin)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/user/{{createdUserId}}/reset-password"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200/201/204', () => [200,201,204].includes(pm.response.code));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "35 Users - Delete",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/user/{{createdUserId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200/204', () => [200,204].includes(pm.response.code));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "36 Users - Import from Excel",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": ["{{import_file}}"]
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/user/import"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200/201', () => [200,201].includes(pm.response.code));",
+              "const body = pm.response.json();",
+              "pm.expect(body).to.be.an('object');",
+              "// Si tu API devuelve métricas, puedes habilitar estos asserts:",
+              "// pm.expect(body.createdCount).to.be.a('number');",
+              "// pm.expect(body.errors || []).to.be.an('array');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    }
+  ]
+}

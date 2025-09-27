@@ -7,9 +7,12 @@ import { User } from '../user/entities/user.entity';
 import { LoginDto } from './dto/login.dto';
 import { Privilege } from './entities/privilege.entity';
 import { Role } from './entities/role.entity';
+import { Logger } from '@nestjs/common';
+
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   constructor(
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     @InjectRepository(Role) private readonly roleRepo: Repository<Role>,
@@ -46,6 +49,7 @@ export class AuthService {
       password: dto.password,
     });
     if (error || !data.session) {
+      this.logger.warn({ where: 'auth.login', supabaseError: error, hasSession: !!data?.session });
       throw new UnauthorizedException('Invalid credentials');
     }
     return {

@@ -131,7 +131,7 @@ export class UserService {
 
   /**
    * Importación desde Excel.
-   * Espera columnas: name, lastName, username (email), role (nombre del rol)
+   * Espera columnas: name, lastName, username (email), role (opcional), roleId (opcional), password (opcional)
    */
   async importUsersFromExcel(fileBuffer: Buffer): Promise<ImportResultDto<User>> {
     if (!fileBuffer) throw new BadRequestException('file is required');
@@ -140,67 +140,110 @@ export class UserService {
     const sheetName = wb.SheetNames[0];
     const rows: any[] = XLSX.utils.sheet_to_json(wb.Sheets[sheetName] || {}, { defval: '' });
 
-    const rolesByName = new Map<string, Role>();
+    // Cargar roles una vez
     const allRoles = await this.roleRepo.find();
-    allRoles.forEach((r) => rolesByName.set(r.name.toLowerCase(), r));
+    const rolesByName = new Map<string, Role>();
+    const rolesById = new Map<number, Role>();
+    allRoles.forEach((r) => {
+      rolesByName.set(r.name.toLowerCase(), r);
+      rolesById.set(r.id, r);
+    });
+
+    // Fallback de rol por id si no viene en el excel (opcional)
+    const DEFAULT_ROLE_ID = Number(process.env.DEFAULT_ROLE_ID ?? 0);
 
     const result: ImportResultDto<User> = { created: 0, skipped: 0, errors: [], entities: [] };
 
+    // helper de password fuerte si no viene en Excel
+    const strongTempPassword = () => {
+      // 16+ chars con mayúsculas, minúsculas, dígitos y símbolos
+      const base = Math.random().toString(36).slice(-10) + Math.random().toString(36).toUpperCase().slice(-4);
+      return `Ch@nge_${Date.now()}_${base}!`;
+    };
+
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
-      try {
-        const name = String(row.name || '').trim();
-        const lastName = String(row.lastName || '').trim();
-        const username = String(row.username || '').trim();
-        const roleName = String(row.role || '').trim().toLowerCase();
+      const excelRow = i + 2; // considera cabeceras
 
-        if (!name || !lastName || !username || !roleName) {
+      try {
+        const name     = String(row.name || '').trim();
+        const lastName = String(row.lastName || '').trim();
+        const username = String(row.username || '').trim(); // email
+        const roleName = String(row.role || '').trim();
+        const roleIdIn = row.roleId !== undefined && row.roleId !== null && `${row.roleId}`.trim() !== ''
+          ? Number(row.roleId)
+          : undefined;
+
+        // Permitir contraseñas en el Excel (columna "password")
+        const rawPassword = String(row.password || '').trim();
+        const password = rawPassword || strongTempPassword();
+
+        if (!name || !lastName || !username) {
           result.skipped++;
-          result.errors.push({ row: i + 2, reason: 'Missing required fields' });
+          result.errors.push({ row: excelRow, reason: 'Missing required fields: name, lastName, username' });
           continue;
         }
 
-        const role = rolesByName.get(roleName);
+        // Resolver rol: por id, por nombre, o DEFAULT_ROLE_ID
+        let role: Role | undefined;
+        if (roleIdIn && rolesById.has(roleIdIn)) {
+          role = rolesById.get(roleIdIn)!;
+        } else if (roleName) {
+          role = rolesByName.get(roleName.toLowerCase());
+        } else if (DEFAULT_ROLE_ID && rolesById.has(DEFAULT_ROLE_ID)) {
+          role = rolesById.get(DEFAULT_ROLE_ID)!;
+        }
+
         if (!role) {
           result.skipped++;
-          result.errors.push({ row: i + 2, reason: `Unknown role: ${row.role}` });
+          result.errors.push({
+            row: excelRow,
+            reason: `Unknown role. Provide "role" (name) or "roleId".`,
+          });
           continue;
         }
 
-        // evitar duplicados por username
-        const exists = await this.userRepo.findOne({ where: { username } });
-        if (exists) {
+        // evitar duplicados por username en perfil local
+        const existsLocal = await this.userRepo.findOne({ where: { username } });
+        if (existsLocal) {
           result.skipped++;
+          result.errors.push({ row: excelRow, reason: 'Username already exists in local profile' });
           continue;
         }
 
-        // crear en Supabase con password temporal
-        const tempPassword = `ChangeMe!${Math.random().toString(36).slice(-6)}`;
-        const { data, error } = await this.supabase.auth.admin.createUser({
+        // Crear en Supabase Auth (admin)
+        // Confirmamos email para poder usar inmediatamente las credenciales del Excel
+        const { data: created, error: createErr } = await this.supabase.auth.admin.createUser({
           email: username,
-          password: tempPassword,
-          email_confirm: false,
+          password,
+          email_confirm: true,
           user_metadata: { name, lastName, imported: true },
         });
-        if (error || !data.user) {
+
+        if (createErr || !created?.user) {
           result.skipped++;
-          result.errors.push({ row: i + 2, reason: `Supabase error: ${error?.message ?? 'unknown'}` });
+          result.errors.push({
+            row: excelRow,
+            reason: `Supabase error: ${createErr?.message ?? 'unknown'}`,
+          });
           continue;
         }
 
+        // Crear perfil local
         const entity = this.userRepo.create({
           name,
           lastName,
           username,
-          authUserId: data.user.id,
+          authUserId: created.user.id,
           role,
         });
         const saved = await this.userRepo.save(entity);
+
         result.created++;
         result.entities!.push(saved);
       } catch (e: any) {
         result.skipped++;
-        result.errors.push({ row: i + 2, reason: e?.message ?? 'unknown' });
+        result.errors.push({ row: excelRow, reason: e?.message ?? 'unknown' });
       }
     }
 
@@ -239,7 +282,7 @@ export class UserService {
     if (!user) throw new NotFoundException('User not found');
 
     // generar link de recuperación
-    
+
     const { data, error } = await this.supabase.auth.admin.generateLink({
       type: 'recovery',
       email: user.username,
