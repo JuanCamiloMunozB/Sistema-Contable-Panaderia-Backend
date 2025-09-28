@@ -10,9 +10,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Request } from 'express';
 import { Repository } from 'typeorm';
-import { SUPABASE_CLIENT } from '../../core/supabase.client';
+import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 import { User } from '../../core/user/entities/user.entity';
-import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { SUPABASE_CLIENT } from '../supabase.client';
 
 type AuthUserShape = {
   id: string;

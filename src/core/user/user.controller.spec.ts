@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import { Test, TestingModule } from '@nestjs/testing';
-import { PrivilegesGuard } from '../../common/guards/privileges.guard';
-import { SupabaseAuthGuard } from '../../common/guards/supabase-auth.guard';
+import { SupabaseAuthGuard } from '../../supabase/guards/supabase-auth.guard';
+import { PrivilegesGuard } from '../auth/guards/privileges.guard';
 import type { ChangePasswordDto } from './dto/change-password.dto';
 import type { CreateUserDto } from './dto/create-user.dto';
 import type { UpdateUserDto } from './dto/update-user.dto';

@@ -1,7 +1,10 @@
-import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe, UseGuards } from '@nestjs/common';
+import { PrivilegesGuard } from '../../core/auth/guards/privileges.guard';
+import { SupabaseAuthGuard } from '../../supabase/guards/supabase-auth.guard';
 import { PaymentsService } from './payments.service';
 
 @Controller('payments')
+@UseGuards(SupabaseAuthGuard, PrivilegesGuard)
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 

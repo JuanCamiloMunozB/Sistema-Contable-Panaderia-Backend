@@ -8,7 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Repository } from 'typeorm';
-import { SUPABASE_CLIENT } from '../supabase.client';
+import { SUPABASE_CLIENT } from '../../supabase/supabase.client';
 import { User } from '../user/entities/user.entity';
 import { LoginDto } from './dto/login.dto';
 import { Privilege } from './entities/privilege.entity';

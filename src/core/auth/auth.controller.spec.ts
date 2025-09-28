@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import { Test, TestingModule } from '@nestjs/testing';
-import { PrivilegesGuard } from '../../common/guards/privileges.guard';
-import { SupabaseAuthGuard } from '../../common/guards/supabase-auth.guard';
+import { SupabaseAuthGuard } from '../../supabase/guards/supabase-auth.guard';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
+import { PrivilegesGuard } from './guards/privileges.guard';
 
 describe('AuthController', () => {
   let controller: AuthController;

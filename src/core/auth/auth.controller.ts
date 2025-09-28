@@ -1,10 +1,10 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
 import { Public } from '../../common/decorators/public.decorator';
 import { RequirePrivileges } from '../../common/decorators/require-privileges.decorator';
-import { PrivilegesGuard } from '../../common/guards/privileges.guard';
-import { SupabaseAuthGuard } from '../../common/guards/supabase-auth.guard';
+import { SupabaseAuthGuard } from '../../supabase/guards/supabase-auth.guard';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
+import { PrivilegesGuard } from './guards/privileges.guard';
 
 @Controller('auth')
 @UseGuards(SupabaseAuthGuard, PrivilegesGuard)

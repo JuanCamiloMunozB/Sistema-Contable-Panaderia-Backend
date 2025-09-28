@@ -8,7 +8,7 @@ export class DbController {
 
   @Get('ping')
   async ping() {
-    const now = await this.ds.query('select now() as now');
-    return { ok: true, now: now[0].now };
+    const result: { now: string }[] = await this.ds.query('select now() as now');
+    return { ok: true, now: result[0].now };
   }
 }
