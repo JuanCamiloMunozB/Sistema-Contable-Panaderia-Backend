@@ -10,5 +10,6 @@ import { PaymentsService } from './payments.service';
   controllers: [PaymentsController],
   providers: [PaymentsService],
   imports: [SupabaseModule, TypeOrmModule.forFeature([PaymentMethod, PaymentType])],
+  exports: [PaymentsService],
 })
 export class PaymentsModule {}

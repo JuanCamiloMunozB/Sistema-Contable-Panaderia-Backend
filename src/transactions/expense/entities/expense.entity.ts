@@ -13,7 +13,7 @@ export class Expense {
   @Column({ type: 'integer' })
   value: number;
 
-  @Column({ name: 'additional_detail', type: 'varchar', length: 50, nullable: true })
+  @Column({ name: 'additional_detail', type: 'varchar', length: 500, nullable: true })
   additionalDetail?: string;
 
   @Column({ type: 'date' })

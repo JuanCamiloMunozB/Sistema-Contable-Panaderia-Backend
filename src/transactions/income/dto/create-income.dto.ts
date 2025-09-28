@@ -1,9 +1,15 @@
-import { IsDateString, IsNumber, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsDateString,
+  IsNumber,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
+import { CreatePersonDto } from 'src/transactions/person/dto/create-person.dto';
 
 export class CreateIncomeDto {
-  @IsNumber()
-  id: number;
-
   @IsNumber()
   value: number;
 
@@ -16,9 +22,9 @@ export class CreateIncomeDto {
   date: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(15)
-  personDocumentNumber?: string;
+  @ValidateNested()
+  @Type(() => CreatePersonDto)
+  person: CreatePersonDto;
 
   @IsNumber()
   paymentMethodCode: number;
