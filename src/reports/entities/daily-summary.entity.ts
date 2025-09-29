@@ -1,11 +1,13 @@
-import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import { Expense } from '../../transactions/expense/entities/expense.entity';
+import { Income } from '../../transactions/income/entities/income.entity';
 
 @Entity('daily_summaries')
 export class DailySummary {
-  @PrimaryColumn()
+  @PrimaryGeneratedColumn()
   id: number;
 
-  @CreateDateColumn({ type: 'date' })
+  @CreateDateColumn({ type: 'date', unique: true })
   date: Date;
 
   @Column({ type: 'float', name: 'initial_balance' })
@@ -28,4 +30,10 @@ export class DailySummary {
 
   @Column({ type: 'float', name: 'total_profit' })
   totalProfit: number;
+
+  @OneToMany(() => Income, (income) => income.dailySummary, { eager: false })
+  incomes: Income[];
+
+  @OneToMany(() => Expense, (expense) => expense.dailySummary, { eager: false })
+  expenses: Expense[];
 }

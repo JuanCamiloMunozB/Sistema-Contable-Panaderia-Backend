@@ -3,6 +3,7 @@ import { ExpenseConcept } from '../../../catalogs/concepts/entities/expense-conc
 import { PaymentMethod } from '../../../catalogs/payments/entities/payment-method.entity';
 import { PaymentType } from '../../../catalogs/payments/entities/payment-type.entity';
 import { User } from '../../../core/user/entities/user.entity';
+import { DailySummary } from '../../../reports/entities/daily-summary.entity';
 import { Person } from '../../person/entities/person.entity';
 
 @Entity('expenses')
@@ -38,4 +39,8 @@ export class Expense {
   @ManyToOne(() => User, (user) => user.expenses)
   @JoinColumn({ name: 'user_id' })
   user: User;
+
+  @ManyToOne(() => DailySummary, (dailySummary) => dailySummary.expenses, { nullable: true })
+  @JoinColumn({ name: 'daily_summary_id' })
+  dailySummary?: DailySummary;
 }

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { ImportResultDto } from '../../common/dto/import-result.dto';
-import { DailySummary } from '../summary/entities/daily-summary.entity';
+import { DailySummary } from '../reports/entities/daily-summary.entity';
+import { MonthlyReport } from '../reports/types/monthly-report.type';
 import { ExcelExportOptionsDto } from './dto/excel-export-options.dto';
 import { ExcelProcessResultDto } from './dto/excel-process-result.dto';
 import { ExcelValidationResultDto } from './dto/excel-validation-result.dto';
@@ -10,6 +10,8 @@ export class ExcelService {
   /**
    * Exports a single DailySummary (report) to an Excel Buffer
    * @param summary DailySummary
+   * @param incomes_transactions Income[]
+   * @param expenses_transactions Expense[]
    * @param options ExcelExportOptionsDto (optional)
    * @returns Promise<Buffer>
    */
@@ -20,14 +22,8 @@ export class ExcelService {
     throw new Error('Not implemented');
   }
 
-  /**
-   * Exports multiple summaries (or reports) to a single Excel Buffer
-   * @param summaries DailySummary[]
-   * @param options ExcelExportOptionsDto (optional)
-   * @returns Promise<Buffer>
-   */
-  async exportSummariesToExcel(
-    summaries: DailySummary[],
+  async exportMonthlyReportToExcel(
+    monthlyReport: MonthlyReport,
     options?: ExcelExportOptionsDto
   ): Promise<Buffer> {
     throw new Error('Not implemented');
@@ -48,19 +44,6 @@ export class ExcelService {
    * @returns Promise<ExcelValidationResultDto>
    */
   async validateExcel(fileBuffer: Buffer): Promise<ExcelValidationResultDto> {
-    throw new Error('Not implemented');
-  }
-
-  /**
-   * Parses an uploaded Excel and creates summaries in DB (bulk import) — returns ImportResultDto<DailySummary>
-   * @param fileBuffer Buffer
-   * @param performedById number
-   * @returns Promise<ImportResultDto<DailySummary>>
-   */
-  async importSummariesFromExcel(
-    fileBuffer: Buffer,
-    performedById: number
-  ): Promise<ImportResultDto<DailySummary>> {
     throw new Error('Not implemented');
   }
 }

@@ -6,6 +6,7 @@ import type { TlsOptions } from 'tls';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
+import { ScheduleModule } from '@nestjs/schedule';
 import { CatalogsModule } from './catalogs/catalogs.module';
 import { CoreModule } from './core/core.module';
 import { ReportsModule } from './reports/reports.module';
@@ -19,6 +20,8 @@ import { TransactionsModule } from './transactions/transactions.module';
     TransactionsModule,
     CatalogsModule,
     ReportsModule,
+
+    ScheduleModule.forRoot(),
 
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
