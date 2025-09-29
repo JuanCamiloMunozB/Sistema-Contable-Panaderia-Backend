@@ -14,10 +14,10 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { CurrentUser } from 'src/common/decorators/current-user.decorator';
-import { RequirePrivileges } from 'src/common/decorators/require-privileges.decorator';
-import { PrivilegesGuard } from 'src/core/auth/guards/privileges.guard';
-import { SupabaseAuthGuard } from 'src/supabase/guards/supabase-auth.guard';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequirePrivileges } from '../../common/decorators/require-privileges.decorator';
+import { PrivilegesGuard } from '../../core/auth/guards/privileges.guard';
+import { SupabaseAuthGuard } from '../../supabase/guards/supabase-auth.guard';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { ExpenseFilterDto } from './dto/expense-filter.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';

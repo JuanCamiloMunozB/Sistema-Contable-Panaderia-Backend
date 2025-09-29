@@ -10,8 +10,8 @@ import {
   Validate,
   ValidateNested,
 } from 'class-validator';
-import { DateNotFutureValidator } from 'src/common/validators/date-not-future.validator';
-import { CreatePersonDto } from 'src/transactions/person/dto/create-person.dto';
+import { DateNotFutureValidator } from '../../../common/validators/date-not-future.validator';
+import { CreatePersonDto } from '../../../transactions/person/dto/create-person.dto';
 
 export class CreateExpenseDto {
   @IsNumber()

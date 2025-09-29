@@ -7,7 +7,7 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { CreatePersonDto } from 'src/transactions/person/dto/create-person.dto';
+import { CreatePersonDto } from '../../../transactions/person/dto/create-person.dto';
 
 export class CreateIncomeDto {
   @IsNumber()

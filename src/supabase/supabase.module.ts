@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { User } from 'src/core/user/entities/user.entity';
+import { User } from '../core/user/entities/user.entity';
 import { SUPABASE_CLIENT, supabaseClientFactory } from './supabase.client';
 import { DbController } from './supabase.controller';
 
