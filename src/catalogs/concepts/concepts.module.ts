@@ -10,5 +10,6 @@ import { IncomeConcept } from './entities/income-concept.entity';
   controllers: [ConceptsController],
   providers: [ConceptsService],
   imports: [SupabaseModule, TypeOrmModule.forFeature([IncomeConcept, ExpenseConcept])],
+  exports: [ConceptsService],
 })
 export class ConceptsModule {}

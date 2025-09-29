@@ -1,34 +1,48 @@
-import { IsDateString, IsNumber, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsDate,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Max,
+  MaxLength,
+  Validate,
+  ValidateNested,
+} from 'class-validator';
+import { DateNotFutureValidator } from '../../../common/validators/date-not-future.validator';
+import { CreatePersonDto } from '../../../transactions/person/dto/create-person.dto';
 
 export class CreateIncomeDto {
   @IsNumber()
-  id: number;
-
-  @IsNumber()
+  @IsPositive()
+  @Max(99999999.99)
   value: number;
 
   @IsOptional()
   @IsString()
-  @MaxLength(50)
+  @MaxLength(500)
   additionalDetail?: string;
 
-  @IsDateString()
-  date: string;
+  @IsDate()
+  @Type(() => Date)
+  @Validate(DateNotFutureValidator)
+  date: Date;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(15)
-  personDocumentNumber?: string;
+  @ValidateNested()
+  @Type(() => CreatePersonDto)
+  person?: CreatePersonDto;
 
   @IsNumber()
+  @IsPositive()
   paymentMethodCode: number;
 
   @IsNumber()
+  @IsPositive()
   paymentTypeCode: number;
 
   @IsNumber()
+  @IsPositive()
   incomeConceptCode: number;
-
-  @IsNumber()
-  userId: number;
 }

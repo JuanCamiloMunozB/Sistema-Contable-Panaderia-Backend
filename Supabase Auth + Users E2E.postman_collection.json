@@ -1,0 +1,2244 @@
+{
+  "info": {
+    "_postman_id": "034aecf7-88e0-47f8-8c8d-96aa5de0ab74",
+    "name": "Supabase Auth + Users E2E + Expenses + Incomes",
+    "description": "End-to-end tests for authentication, roles/privileges, user CRUD, expense and income management using Supabase Auth + local users table.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "39827009"
+  },
+  "item": [
+    {
+      "name": "ping",
+      "item": [
+        {
+          "name": "00 Health - DB Ping",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.code === 200);",
+                  "pm.test('Response has now', () => pm.response.json().now);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/db/ping",
+              "host": ["{{baseUrl}}"],
+              "path": ["db", "ping"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "core",
+      "item": [
+        {
+          "name": "Auth",
+          "item": [
+            {
+              "name": "10 Auth - Login",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200/201', () => [200,201].includes(pm.response.code));",
+                      "const json = pm.response.json();",
+                      "pm.expect(json.accessToken).to.be.a('string');",
+                      "pm.environment.set('accessToken', json.accessToken);",
+                      "if (json.refreshToken) pm.environment.set('refreshToken', json.refreshToken);"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"username\":\"{{login_email}}\",\"password\":\"{{login_password}}\"}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["auth", "login"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "11 Auth - Refresh (optional)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "if (pm.environment.get('refreshToken')) {",
+                      "  pm.test('Status 200', () => pm.response.code === 200);",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.accessToken).to.be.a('string');",
+                      "  pm.environment.set('accessToken', json.accessToken);",
+                      "} else {",
+                      "  pm.test('Skipped - no refreshToken', () => true);",
+                      "}"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"token\":\"{{refreshToken}}\"}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/refresh",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["auth", "refresh"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "20 Roles - List",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": ["pm.test('Status 200', () => pm.response.code === 200);"],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/roles",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["auth", "roles"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "21 Privileges - List",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": ["pm.test('Status 200', () => pm.response.code === 200);"],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/privileges",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["auth", "privileges"]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Users",
+          "item": [
+            {
+              "name": "30 Users - Create",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200/201', () => [200,201].includes(pm.response.code));",
+                      "const json = pm.response.json();",
+                      "pm.environment.set('createdUserId', json.id);",
+                      "pm.expect(json.authUserId).to.be.a('string');"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"name\":\"Ada\",\"lastName\":\"Lovelace\",\"username\":\"{{new_user_email}}\",\"password\":\"{{new_user_password}}\",\"roleId\":{{new_user_role_id}}}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/user",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["user"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "31 Users - List",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.code === 200);",
+                      "const j = pm.response.json();",
+                      "pm.expect(j.data).to.be.an('array');"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/user?page=1&size=10",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["user"],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "size",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "32 Users - Get by Id",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": ["pm.test('Status 200', () => pm.response.code === 200);"],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/user/{{createdUserId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["user", "{{createdUserId}}"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "33 Users - Update",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": ["pm.test('Status 200', () => pm.response.code === 200);"],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"name\":\"Ada\",\"lastName\":\"Byron\"}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/user/{{createdUserId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["user", "{{createdUserId}}"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "34 Users - Reset Password (admin)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200/201/204', () => [200,201,204].includes(pm.response.code));"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/user/{{createdUserId}}/reset-password",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["user", "{{createdUserId}}", "reset-password"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "35 Users - Delete",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200/204', () => [200,204].includes(pm.response.code));"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/user/{{createdUserId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["user", "{{createdUserId}}"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "36 Users - Import from Excel",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200/201', () => [200,201].includes(pm.response.code));",
+                      "const body = pm.response.json();",
+                      "pm.expect(body).to.be.an('object');",
+                      "// Si tu API devuelve métricas, puedes habilitar estos asserts:",
+                      "// pm.expect(body.createdCount).to.be.a('number');",
+                      "// pm.expect(body.errors || []).to.be.an('array');"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": "{{import_file}}"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/user/import",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["user", "import"]
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "catalogs",
+      "item": [
+        {
+          "name": "Concepts",
+          "item": [
+            {
+              "name": "40 Concepts - Get All Expense Concepts",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/concepts/expenses",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["concepts", "expenses"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "41 Concepts - Get an Expense Concept by Code",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/concepts/expenses/1",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["concepts", "expenses", "1"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "42 Concepts - Get All Income Concepts",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/concepts/incomes",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["concepts", "incomes"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "43 Concepts - Get an Income Concept by Code",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/concepts/incomes/1",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["concepts", "incomes", "1"]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Payments",
+          "item": [
+            {
+              "name": "50 Payments - Get All Payment Methods",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/payments/methods/",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["payments", "methods", ""]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "51 Payments - Get Payment Method By Code",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/payments/methods/1",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["payments", "methods", "1"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "52 Payments - Get All Payment Types",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/payments/types/",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["payments", "types", ""]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "53 Payments - Get Payment Type By Code",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/payments/types/1",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["payments", "types", "1"]
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {},
+            "exec": [""]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {},
+            "exec": [""]
+          }
+        }
+      ]
+    },
+    {
+      "name": "transactions",
+      "item": [
+        {
+          "name": "Expenses",
+          "item": [
+            {
+              "name": "60 Expense - Create Valid Expense",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 201', () => {",
+                      "  pm.expect(pm.response.code).to.eql(201);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Response has id', () => {",
+                      "  pm.expect(response).to.have.property('id');",
+                      "});",
+                      "pm.test('Value matches', () => {",
+                      "  pm.expect(response.value).to.eql(parseInt(pm.variables.get('test_expense_value')));",
+                      "});",
+                      "pm.test('Date matches', () => {",
+                      "  const expectedDate = new Date(parseInt(pm.variables.get('test_expense_date'))).toISOString().split('T')[0];",
+                      "  const responseDate = new Date(response.date).toISOString().split('T')[0];",
+                      "  pm.expect(responseDate).to.eql(expectedDate);",
+                      "});",
+                      "pm.environment.set('createdExpenseId', response.id);"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":{{test_expense_value}},\"additionalDetail\":\"{{test_expense_detail}}\",\"date\":{{test_expense_date}},\"paymentMethodCode\":{{test_payment_method_code}},\"paymentTypeCode\":{{test_payment_type_code}},\"expenseConceptCode\":{{test_expense_concept_code}}}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/expense",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "61 Expense - Create with Person",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 201', () => {",
+                      "  pm.expect(pm.response.code).to.eql(201);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Response has id', () => {",
+                      "  pm.expect(response).to.have.property('id');",
+                      "});",
+                      "pm.test('Has person data', () => {",
+                      "  pm.expect(response).to.have.property('person');",
+                      "});",
+                      "pm.test('Person document matches', () => {",
+                      "  pm.expect(response.person.documentNumber).to.eql(pm.variables.get('test_person_document'));",
+                      "});",
+                      "pm.environment.set('expenseWithPersonId', response.id);"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":75000,\"additionalDetail\":\"Gasto con persona asociada\",\"date\":{{test_expense_date}},\"person\":{\"documentNumber\":\"{{test_person_document}}\",\"documentType\":\"{{test_person_doc_type}}\",\"name\":\"{{test_person_name}}\"},\"paymentMethodCode\":{{test_payment_method_code}},\"paymentTypeCode\":{{test_payment_type_code}},\"expenseConceptCode\":{{test_expense_concept_code}}}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/expense",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "62 Expense - Create Invalid (Future Date)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 400', () => {",
+                      "  pm.expect(pm.response.code).to.eql(400);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has validation error', () => {",
+                      "  const hasDateError = response.message.some(msg => msg.includes('date'));",
+                      "  pm.expect(hasDateError).to.be.true;",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":50000,\"date\":1798675200000,\"paymentMethodCode\":{{test_payment_method_code}},\"paymentTypeCode\":{{test_payment_type_code}},\"expenseConceptCode\":{{test_expense_concept_code}}}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/expense",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "63 Expense - Create Invalid (Negative Value)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 400', () => {",
+                      "  pm.expect(pm.response.code).to.eql(400);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has validation error', () => {",
+                      "  const hasValueError = response.message.some(msg => msg.includes('value') || msg.includes('positive'));",
+                      "  pm.expect(hasValueError).to.be.true;",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":-10000,\"date\":{{test_expense_date}},\"paymentMethodCode\":{{test_payment_method_code}},\"paymentTypeCode\":{{test_payment_type_code}},\"expenseConceptCode\":{{test_expense_concept_code}}}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/expense",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "64 Expense - Get All (No Filters)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => {",
+                      "  pm.expect(pm.response.code).to.eql(200);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has data array', () => {",
+                      "  pm.expect(Array.isArray(response.data)).to.be.true;",
+                      "});",
+                      "pm.test('Has pagination info', () => {",
+                      "  pm.expect(response).to.have.property('total');",
+                      "});",
+                      "pm.test('Has expenses', () => {",
+                      "  pm.expect(response.data.length).to.be.greaterThan(0);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/expense?page=1&size=10",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense"],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "size",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "65 Expense - Get All with Date Filter",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => {",
+                      "  pm.expect(pm.response.code).to.eql(200);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has data array', () => {",
+                      "  pm.expect(Array.isArray(response.data)).to.be.true;",
+                      "});",
+                      "if (response.data.length > 0) {",
+                      "    pm.test('All expenses within date range', () => {",
+                      "        const dateFrom = new Date('2024-09-01');",
+                      "        const dateTo = new Date('2024-09-30');",
+                      "        const allInRange = response.data.every(expense => {",
+                      "            const expenseDate = new Date(expense.date);",
+                      "            return expenseDate >= dateFrom && expenseDate <= dateTo;",
+                      "        });",
+                      "        pm.expect(allInRange).to.be.true;",
+                      "    });",
+                      "}"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/expense?page=1&size=10&dateFrom=2024-09-01&dateTo=2024-09-30",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense"],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "dateFrom",
+                      "value": "2024-09-01"
+                    },
+                    {
+                      "key": "dateTo",
+                      "value": "2024-09-30"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "66 Expense - Get by ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => {",
+                      "  pm.expect(pm.response.code).to.eql(200);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has expense id', () => {",
+                      "  pm.expect(response.id).to.eql(parseInt(pm.environment.get('createdExpenseId')));",
+                      "});",
+                      "pm.test('Has required fields', () => {",
+                      "    pm.expect(response).to.have.property('value');",
+                      "    pm.expect(response).to.have.property('date');",
+                      "    pm.expect(response).to.have.property('paymentMethod');",
+                      "    pm.expect(response).to.have.property('paymentType');",
+                      "    pm.expect(response).to.have.property('expenseConcept');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/expense/{{createdExpenseId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense", "{{createdExpenseId}}"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "67 Expense - Get by Invalid ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 404', () => {",
+                      "  pm.expect(pm.response.code).to.eql(404);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/expense/99999",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense", "99999"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "68 Expense - Update Valid",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => {",
+                      "  pm.expect(pm.response.code).to.eql(200);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Value updated', () => {",
+                      "  pm.expect(response.value).to.eql(parseInt(pm.variables.get('updated_expense_value')));",
+                      "});",
+                      "pm.test('Additional detail updated', () => {",
+                      "  pm.expect(response.additionalDetail).to.eql(pm.variables.get('updated_expense_detail'));",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":{{updated_expense_value}},\"additionalDetail\":\"{{updated_expense_detail}}\"}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/expense/{{createdExpenseId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense", "{{createdExpenseId}}"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "69 Expense - Update Invalid ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 404', () => {",
+                      "  pm.expect(pm.response.code).to.eql(404);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":25000}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/expense/99999",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense", "99999"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "70 Expense - Import Valid Excel",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 or 201', () => {",
+                      "  pm.expect([200, 201]).to.include(pm.response.code);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has import result', () => {",
+                      "  pm.expect(response).to.have.property('created');",
+                      "});",
+                      "pm.test('Has processed count', () => {",
+                      "  pm.expect(response).to.have.property('skipped');",
+                      "});",
+                      "if (response.errors) {",
+                      "    pm.test('Error details provided', () => {",
+                      "      pm.expect(Array.isArray(response.errors)).to.be.true;",
+                      "    });",
+                      "}"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": "{{excel_test_file_path}}"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/expense/import",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense", "import"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "71 Expense - Import Without File",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 400', () => {",
+                      "  pm.expect(pm.response.code).to.eql(400);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": []
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/expense/import",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense", "import"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "72 Expense - Get Totals for Valid Date",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => {",
+                      "  pm.expect(pm.response.code).to.eql(200);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has total expense', () => {",
+                      "  pm.expect(response).to.have.property('totalExpense');",
+                      "});",
+                      "pm.test('Has breakdown by concept', () => {",
+                      "  pm.expect(response).to.have.property('breakdownByConcept');",
+                      "});",
+                      "pm.test('Total expense is number', () => {",
+                      "  pm.expect(typeof response.totalExpense).to.eql('number');",
+                      "});",
+                      "pm.test('Breakdown is object', () => {",
+                      "  pm.expect(typeof response.breakdownByConcept).to.eql('object');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/expense/totals?date=2024-09-15",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense", "totals"],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2024-09-15"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "73 Expense - Get Totals Invalid Date Format",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 400', () => {",
+                      "  pm.expect(pm.response.code).to.eql(400);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has validation error for date', () => {",
+                      "  if (Array.isArray(response.message)) {",
+                      "    const hasDateError = response.message.some(msg => msg.includes('date') || msg.includes('valid'));",
+                      "    pm.expect(hasDateError).to.be.true;",
+                      "  } else {",
+                      "    pm.expect(response.message.includes('date') || response.message.includes('valid')).to.be.true;",
+                      "  }",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/expense/totals?date=invalid-date",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense", "totals"],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "invalid-date"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "74 Expense - Delete Valid",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 or 204', () => {",
+                      "  pm.expect([200, 204]).to.include(pm.response.code);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/expense/{{expenseWithPersonId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense", "{{expenseWithPersonId}}"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "75 Expense - Delete Invalid ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 404', () => {",
+                      "  pm.expect(pm.response.code).to.eql(404);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/expense/99999",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense", "99999"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "76 Expense - Final Cleanup",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 or 204', () => {",
+                      "  pm.expect([200, 204]).to.include(pm.response.code);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/expense/{{createdExpenseId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["expense", "{{createdExpenseId}}"]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Incomes",
+          "item": [
+            {
+              "name": "80 Income - Create Valid Income",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 201', () => {",
+                      "  pm.expect(pm.response.code).to.eql(201);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Response has id', () => {",
+                      "  pm.expect(response).to.have.property('id');",
+                      "});",
+                      "pm.test('Value matches', () => {",
+                      "  pm.expect(response.value).to.eql(parseInt(pm.variables.get('test_income_value')));",
+                      "});",
+                      "pm.test('Date matches', () => {",
+                      "  const expectedDate = new Date(parseInt(pm.variables.get('test_income_date'))).toISOString().split('T')[0];",
+                      "  const responseDate = new Date(response.date).toISOString().split('T')[0];",
+                      "  pm.expect(responseDate).to.eql(expectedDate);",
+                      "});",
+                      "pm.environment.set('createdIncomeId', response.id);"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":{{test_income_value}},\"additionalDetail\":\"{{test_income_detail}}\",\"date\":{{test_income_date}},\"paymentMethodCode\":{{test_payment_method_code}},\"paymentTypeCode\":{{test_payment_type_code}},\"incomeConceptCode\":{{test_income_concept_code}}}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "81 Income - Create with Person",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 201', () => {",
+                      "  pm.expect(pm.response.code).to.eql(201);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Response has id', () => {",
+                      "  pm.expect(response).to.have.property('id');",
+                      "});",
+                      "pm.test('Has person data', () => {",
+                      "  pm.expect(response).to.have.property('person');",
+                      "});",
+                      "pm.test('Person document matches', () => {",
+                      "  pm.expect(response.person.documentNumber).to.eql(pm.variables.get('test_person_document_income'));",
+                      "});",
+                      "pm.environment.set('incomeWithPersonId', response.id);"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":85000,\"additionalDetail\":\"Ingreso con persona asociada\",\"date\":{{test_income_date}},\"person\":{\"documentNumber\":\"{{test_person_document_income}}\",\"documentType\":\"{{test_person_doc_type}}\",\"name\":\"{{test_person_name_income}}\"},\"paymentMethodCode\":{{test_payment_method_code}},\"paymentTypeCode\":{{test_payment_type_code}},\"incomeConceptCode\":{{test_income_concept_code}}}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "82 Income - Create Invalid (Future Date)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 400', () => {",
+                      "  pm.expect(pm.response.code).to.eql(400);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has validation error', () => {",
+                      "  const hasDateError = response.message.some(msg => msg.includes('date'));",
+                      "  pm.expect(hasDateError).to.be.true;",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":60000,\"date\":1798675200000,\"paymentMethodCode\":{{test_payment_method_code}},\"paymentTypeCode\":{{test_payment_type_code}},\"incomeConceptCode\":{{test_income_concept_code}}}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "83 Income - Create Invalid (Negative Value)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 400', () => {",
+                      "  pm.expect(pm.response.code).to.eql(400);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has validation error', () => {",
+                      "  const hasValueError = response.message.some(msg => msg.includes('value') || msg.includes('positive'));",
+                      "  pm.expect(hasValueError).to.be.true;",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":-15000,\"date\":{{test_income_date}},\"paymentMethodCode\":{{test_payment_method_code}},\"paymentTypeCode\":{{test_payment_type_code}},\"incomeConceptCode\":{{test_income_concept_code}}}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "84 Income - Get All (No Filters)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => {",
+                      "  pm.expect(pm.response.code).to.eql(200);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has data array', () => {",
+                      "  pm.expect(Array.isArray(response.data)).to.be.true;",
+                      "});",
+                      "pm.test('Has pagination info', () => {",
+                      "  pm.expect(response).to.have.property('total');",
+                      "});",
+                      "pm.test('Has incomes', () => {",
+                      "  pm.expect(response.data.length).to.be.greaterThan(0);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income?page=1&size=10",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income"],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "size",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "85 Income - Get All with Date Filter",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => {",
+                      "  pm.expect(pm.response.code).to.eql(200);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has data array', () => {",
+                      "  pm.expect(Array.isArray(response.data)).to.be.true;",
+                      "});",
+                      "if (response.data.length > 0) {",
+                      "    pm.test('All incomes within date range', () => {",
+                      "        const dateFrom = new Date('2024-09-01');",
+                      "        const dateTo = new Date('2024-09-30');",
+                      "        const allInRange = response.data.every(income => {",
+                      "            const incomeDate = new Date(income.date);",
+                      "            return incomeDate >= dateFrom && incomeDate <= dateTo;",
+                      "        });",
+                      "        pm.expect(allInRange).to.be.true;",
+                      "    });",
+                      "}"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income?page=1&size=10&dateFrom=2024-09-01&dateTo=2024-09-30",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income"],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "dateFrom",
+                      "value": "2024-09-01"
+                    },
+                    {
+                      "key": "dateTo",
+                      "value": "2024-09-30"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "86 Income - Get by ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => {",
+                      "  pm.expect(pm.response.code).to.eql(200);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has income id', () => {",
+                      "  pm.expect(response.id).to.eql(parseInt(pm.environment.get('createdIncomeId')));",
+                      "});",
+                      "pm.test('Has required fields', () => {",
+                      "    pm.expect(response).to.have.property('value');",
+                      "    pm.expect(response).to.have.property('date');",
+                      "    pm.expect(response).to.have.property('paymentMethod');",
+                      "    pm.expect(response).to.have.property('paymentType');",
+                      "    pm.expect(response).to.have.property('incomeConcept');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income/{{createdIncomeId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "{{createdIncomeId}}"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "87 Income - Get by Invalid ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 404', () => {",
+                      "  pm.expect(pm.response.code).to.eql(404);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income/99999",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "99999"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "88 Income - Update Valid",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => {",
+                      "  pm.expect(pm.response.code).to.eql(200);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Value updated', () => {",
+                      "  pm.expect(response.value).to.eql(parseInt(pm.variables.get('updated_income_value')));",
+                      "});",
+                      "pm.test('Additional detail updated', () => {",
+                      "  pm.expect(response.additionalDetail).to.eql(pm.variables.get('updated_income_detail'));",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":{{updated_income_value}},\"additionalDetail\":\"{{updated_income_detail}}\"}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income/{{createdIncomeId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "{{createdIncomeId}}"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "89 Income - Update Invalid ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 404', () => {",
+                      "  pm.expect(pm.response.code).to.eql(404);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":35000}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income/99999",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "99999"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "90 Income - Import Valid Excel",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 or 201', () => {",
+                      "  pm.expect([200, 201]).to.include(pm.response.code);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has import result', () => {",
+                      "  pm.expect(response).to.have.property('created');",
+                      "});",
+                      "pm.test('Has processed count', () => {",
+                      "  pm.expect(response).to.have.property('skipped');",
+                      "});",
+                      "if (response.errors) {",
+                      "    pm.test('Error details provided', () => {",
+                      "      pm.expect(Array.isArray(response.errors)).to.be.true;",
+                      "    });",
+                      "}"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": "{{excel_income_test_file_path}}"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income/import",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "import"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "91 Income - Import Without File",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 400', () => {",
+                      "  pm.expect(pm.response.code).to.eql(400);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": []
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income/import",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "import"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "92 Income - Get Totals for Valid Date",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => {",
+                      "  pm.expect(pm.response.code).to.eql(200);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has total income', () => {",
+                      "  pm.expect(response).to.have.property('totalIncome');",
+                      "});",
+                      "pm.test('Has breakdown by concept', () => {",
+                      "  pm.expect(response).to.have.property('breakdownByConcept');",
+                      "});",
+                      "pm.test('Total income is number', () => {",
+                      "  pm.expect(typeof response.totalIncome).to.eql('number');",
+                      "});",
+                      "pm.test('Breakdown is object', () => {",
+                      "  pm.expect(typeof response.breakdownByConcept).to.eql('object');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income/totals?date=2024-09-15",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "totals"],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2024-09-15"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "93 Income - Get Totals Invalid Date Format",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 400', () => {",
+                      "  pm.expect(pm.response.code).to.eql(400);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has validation error for date', () => {",
+                      "  if (Array.isArray(response.message)) {",
+                      "    const hasDateError = response.message.some(msg => msg.includes('date') || msg.includes('valid'));",
+                      "    pm.expect(hasDateError).to.be.true;",
+                      "  } else {",
+                      "    pm.expect(response.message.includes('date') || response.message.includes('valid')).to.be.true;",
+                      "  }",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income/totals?date=invalid-date",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "totals"],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "invalid-date"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "94 Income - Delete Valid",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 or 204', () => {",
+                      "  pm.expect([200, 204]).to.include(pm.response.code);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income/{{incomeWithPersonId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "{{incomeWithPersonId}}"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "95 Income - Delete Invalid ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 404', () => {",
+                      "  pm.expect(pm.response.code).to.eql(404);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income/99999",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "99999"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "96 Income - Final Cleanup",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 or 204', () => {",
+                      "  pm.expect([200, 204]).to.include(pm.response.code);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income/{{createdIncomeId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "{{createdIncomeId}}"]
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "login_email",
+      "value": "agazazaca@gmail.com"
+    },
+    {
+      "key": "login_password",
+      "value": "martin"
+    },
+    {
+      "key": "new_user_email",
+      "value": "new.user@example.com"
+    },
+    {
+      "key": "new_user_password",
+      "value": "ChangeMe!123"
+    },
+    {
+      "key": "new_user_role_id",
+      "value": "1"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "createdUserId",
+      "value": ""
+    },
+    {
+      "key": "import_file",
+      "value": "./data/usuarios_prueba.xlsx"
+    },
+    {
+      "key": "test_expense_value",
+      "value": "125000"
+    },
+    {
+      "key": "test_expense_detail",
+      "value": "Gasto de prueba para testing E2E"
+    },
+    {
+      "key": "test_expense_date",
+      "value": "1726358400000"
+    },
+    {
+      "key": "test_payment_method_code",
+      "value": "1"
+    },
+    {
+      "key": "test_payment_type_code",
+      "value": "1"
+    },
+    {
+      "key": "test_expense_concept_code",
+      "value": "1"
+    },
+    {
+      "key": "test_person_document",
+      "value": "12345678"
+    },
+    {
+      "key": "test_person_doc_type",
+      "value": "CC"
+    },
+    {
+      "key": "test_person_name",
+      "value": "Juan Pérez"
+    },
+    {
+      "key": "updated_expense_value",
+      "value": "150000"
+    },
+    {
+      "key": "updated_expense_detail",
+      "value": "Gasto actualizado en las pruebas E2E"
+    },
+    {
+      "key": "test_date_from",
+      "value": "1725148800000"
+    },
+    {
+      "key": "test_date_to",
+      "value": "1727654400000"
+    },
+    {
+      "key": "test_totals_date",
+      "value": "1726358400000"
+    },
+    {
+      "key": "excel_test_file_path",
+      "value": "./data/test_expenses.xlsx"
+    },
+    {
+      "key": "createdExpenseId",
+      "value": ""
+    },
+    {
+      "key": "expenseWithPersonId",
+      "value": ""
+    },
+    {
+      "key": "test_income_value",
+      "value": "175000"
+    },
+    {
+      "key": "test_income_detail",
+      "value": "Ingreso de prueba para testing E2E"
+    },
+    {
+      "key": "test_income_date",
+      "value": "1726358400000"
+    },
+    {
+      "key": "test_income_concept_code",
+      "value": "1"
+    },
+    {
+      "key": "test_person_document_income",
+      "value": "87654321"
+    },
+    {
+      "key": "test_person_name_income",
+      "value": "María García"
+    },
+    {
+      "key": "updated_income_value",
+      "value": "200000"
+    },
+    {
+      "key": "updated_income_detail",
+      "value": "Ingreso actualizado en las pruebas E2E"
+    },
+    {
+      "key": "excel_income_test_file_path",
+      "value": "./data/test_incomes.xlsx"
+    },
+    {
+      "key": "createdIncomeId",
+      "value": ""
+    },
+    {
+      "key": "incomeWithPersonId",
+      "value": ""
+    }
+  ]
+}

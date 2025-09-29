@@ -1,0 +1,235 @@
+/* eslint-disable @typescript-eslint/unbound-method */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+import { BadRequestException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { ImportResultDto } from '../../common/dto/import-result.dto';
+import { PagedResultDto } from '../../common/dto/paged-result.dto';
+import { PrivilegesGuard } from '../../core/auth/guards/privileges.guard';
+import { SupabaseAuthGuard } from '../../supabase/guards/supabase-auth.guard';
+import { CreateIncomeDto } from './dto/create-income.dto';
+import { IncomeFilterDto } from './dto/income-filter.dto';
+import { UpdateIncomeDto } from './dto/update-income.dto';
+import { Income } from './entities/income.entity';
+import { IncomeController } from './income.controller';
+import { IncomeService } from './income.service';
+
+describe('IncomeController', () => {
+  let controller: IncomeController;
+  let service: jest.Mocked<IncomeService>;
+
+  const mockUser = { id: 1 };
+  const mockIncome: Income = {
+    id: 1,
+    value: 1500,
+    additionalDetail: 'Test income',
+    date: new Date('2024-01-01'),
+    user: mockUser as any,
+    incomeConcept: { code: 1, description: 'Sales' } as any,
+    paymentMethod: { code: 1, description: 'Cash' } as any,
+    paymentType: { code: 1, description: 'Immediate' } as any,
+    person: { documentNumber: '12345', documentType: 'CC', name: 'John Doe' } as any,
+  };
+
+  beforeEach(async () => {
+    const serviceMock: Partial<jest.Mocked<IncomeService>> = {
+      create: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
+      importFromExcel: jest.fn(),
+      summarizeIncomesForDate: jest.fn(),
+    };
+
+    const moduleBuilder = Test.createTestingModule({
+      controllers: [IncomeController],
+      providers: [{ provide: IncomeService, useValue: serviceMock }],
+    });
+
+    const module: TestingModule = await moduleBuilder
+      .overrideGuard(SupabaseAuthGuard)
+      .useValue({ canActivate: () => true as const })
+      .overrideGuard(PrivilegesGuard)
+      .useValue({ canActivate: () => true as const })
+      .compile();
+
+    controller = module.get<IncomeController>(IncomeController);
+    service = module.get<IncomeService>(IncomeService) as jest.Mocked<IncomeService>;
+  });
+
+  it('should be defined', () => {
+    expect(controller).toBeDefined();
+  });
+
+  describe('create', () => {
+    it('should create an income', async () => {
+      const createDto: CreateIncomeDto = {
+        value: 1500,
+        additionalDetail: 'Test income',
+        date: new Date('2024-01-01'),
+        incomeConceptCode: 1,
+        paymentMethodCode: 1,
+        paymentTypeCode: 1,
+      };
+
+      service.create.mockResolvedValue(mockIncome);
+
+      const result = await controller.create(createDto, mockUser);
+
+      expect(service.create).toHaveBeenCalledWith(createDto, mockUser.id);
+      expect(result).toBe(mockIncome);
+    });
+  });
+
+  describe('findAll', () => {
+    it('should return paginated incomes', async () => {
+      const filter: IncomeFilterDto = { page: 1, size: 10 };
+      const expectedResult: PagedResultDto<Income> = {
+        data: [mockIncome],
+        total: 1,
+        page: 1,
+        size: 10,
+      };
+
+      service.findAll.mockResolvedValue(expectedResult);
+
+      const result = await controller.findAll(filter);
+
+      expect(service.findAll).toHaveBeenCalledWith(filter);
+      expect(result).toBe(expectedResult);
+    });
+
+    it('should handle empty filter', async () => {
+      const filter: IncomeFilterDto = {};
+      const expectedResult: PagedResultDto<Income> = {
+        data: [],
+        total: 0,
+        page: 1,
+        size: 10,
+      };
+
+      service.findAll.mockResolvedValue(expectedResult);
+
+      const result = await controller.findAll(filter);
+
+      expect(service.findAll).toHaveBeenCalledWith(filter);
+      expect(result).toBe(expectedResult);
+    });
+  });
+
+  describe('getTotals', () => {
+    it('should return income totals for a valid date', async () => {
+      const dateString = '2024-01-01';
+      const expectedResult = {
+        totalIncome: 7500,
+        breakdownByConcept: { 1: 4500, 2: 3000 },
+      };
+
+      service.summarizeIncomesForDate.mockResolvedValue(expectedResult);
+
+      const result = await controller.getTotals(dateString);
+
+      expect(service.summarizeIncomesForDate).toHaveBeenCalledWith(new Date(dateString));
+      expect(result).toBe(expectedResult);
+    });
+
+    it('should throw BadRequestException for invalid date format', () => {
+      const invalidDateString = 'invalid-date';
+
+      expect(() => controller.getTotals(invalidDateString)).toThrow(BadRequestException);
+      expect(() => controller.getTotals(invalidDateString)).toThrow(
+        'Invalid date format. Use YYYY-MM-DD format.'
+      );
+    });
+  });
+
+  describe('findOne', () => {
+    it('should return a single income', async () => {
+      const id = 1;
+      service.findOne.mockResolvedValue(mockIncome);
+
+      const result = await controller.findOne(id);
+
+      expect(service.findOne).toHaveBeenCalledWith(id);
+      expect(result).toBe(mockIncome);
+    });
+  });
+
+  describe('update', () => {
+    it('should update an income', async () => {
+      const id = 1;
+      const updateDto: UpdateIncomeDto = {
+        value: 2000,
+        additionalDetail: 'Updated income',
+        person: {
+          documentNumber: '12345',
+          documentType: 'CC',
+          name: 'John Doe',
+        },
+      };
+      const updatedIncome: Income = {
+        ...mockIncome,
+        value: updateDto.value!,
+        additionalDetail: updateDto.additionalDetail,
+      };
+
+      service.update.mockResolvedValue(updatedIncome);
+
+      const result = await controller.update(id, updateDto);
+
+      expect(service.update).toHaveBeenCalledWith(id, updateDto);
+      expect(result).toBe(updatedIncome);
+    });
+  });
+
+  describe('remove', () => {
+    it('should remove an income', async () => {
+      const id = 1;
+      service.remove.mockResolvedValue(undefined);
+
+      const result = await controller.remove(id);
+
+      expect(service.remove).toHaveBeenCalledWith(id);
+      expect(result).toBeUndefined();
+    });
+  });
+
+  describe('import', () => {
+    it('should import incomes from Excel file', async () => {
+      const mockFile = {
+        buffer: Buffer.from('test'),
+      } as Express.Multer.File;
+
+      const expectedResult: ImportResultDto<Income> = {
+        created: 2,
+        skipped: 1,
+        errors: [],
+        entities: [mockIncome],
+      };
+
+      service.importFromExcel.mockResolvedValue(expectedResult);
+
+      const result = await controller.import(mockFile, mockUser);
+
+      expect(service.importFromExcel).toHaveBeenCalledWith(mockFile.buffer, mockUser.id);
+      expect(result).toBe(expectedResult);
+    });
+
+    it('should handle import with no file', async () => {
+      const expectedResult: ImportResultDto<Income> = {
+        created: 0,
+        skipped: 0,
+        errors: [],
+        entities: [],
+      };
+
+      service.importFromExcel.mockResolvedValue(expectedResult);
+
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      const result = await controller.import(undefined as any, mockUser);
+
+      expect(service.importFromExcel).toHaveBeenCalledWith(undefined, mockUser.id);
+      expect(result).toBe(expectedResult);
+    });
+  });
+});

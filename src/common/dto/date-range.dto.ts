@@ -1,9 +1,12 @@
-import { IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsDate } from 'class-validator';
 
 export class DateRangeDto {
-  @IsString()
-  from: string;
+  @IsDate()
+  @Type(() => Date)
+  from: Date;
 
-  @IsString()
-  to: string;
+  @IsDate()
+  @Type(() => Date)
+  to: Date;
 }

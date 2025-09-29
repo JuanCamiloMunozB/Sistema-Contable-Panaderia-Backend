@@ -1,4 +1,5 @@
-import { IsDateString, IsNumber, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsDate, IsNumber, IsOptional, IsString } from 'class-validator';
 import { PaginationDto } from '../../../common/dto/pagination.dto';
 
 export class ExpenseFilterDto extends PaginationDto {
@@ -7,12 +8,14 @@ export class ExpenseFilterDto extends PaginationDto {
   search?: string;
 
   @IsOptional()
-  @IsDateString()
-  dateFrom?: string;
+  @IsDate()
+  @Type(() => Date)
+  dateFrom?: Date;
 
   @IsOptional()
-  @IsDateString()
-  dateTo?: string;
+  @IsDate()
+  @Type(() => Date)
+  dateTo?: Date;
 
   @IsOptional()
   @IsNumber()

@@ -1,35 +1,12 @@
-import { PartialType } from '@nestjs/mapped-types';
-import { IsDateString, IsNumber, IsOptional, IsString, MaxLength } from 'class-validator';
+import { OmitType, PartialType } from '@nestjs/mapped-types';
+import { Type } from 'class-transformer';
+import { IsOptional, ValidateNested } from 'class-validator';
+import { UpdatePersonDto } from '../../person/dto/update-person.dto';
 import { CreateExpenseDto } from './create-expense.dto';
 
-export class UpdateExpenseDto extends PartialType(CreateExpenseDto) {
+export class UpdateExpenseDto extends PartialType(OmitType(CreateExpenseDto, ['person'] as const)) {
   @IsOptional()
-  @IsNumber()
-  value?: number;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(50)
-  additionalDetail?: string;
-
-  @IsOptional()
-  @IsDateString()
-  date?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(15)
-  personDocumentNumber?: string;
-
-  @IsOptional()
-  @IsNumber()
-  paymentMethodCode?: number;
-
-  @IsOptional()
-  @IsNumber()
-  paymentTypeCode?: number;
-
-  @IsOptional()
-  @IsNumber()
-  expenseConceptCode?: number;
+  @ValidateNested()
+  @Type(() => UpdatePersonDto)
+  person: UpdatePersonDto;
 }
