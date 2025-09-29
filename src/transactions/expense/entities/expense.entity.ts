@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { ExpenseConcept } from '../../../catalogs/concepts/entities/expense-concept.entity';
 import { PaymentMethod } from '../../../catalogs/payments/entities/payment-method.entity';
 import { PaymentType } from '../../../catalogs/payments/entities/payment-type.entity';
@@ -7,7 +7,7 @@ import { Person } from '../../person/entities/person.entity';
 
 @Entity('expenses')
 export class Expense {
-  @PrimaryColumn()
+  @PrimaryGeneratedColumn()
   id: number;
 
   @Column({ type: 'integer' })
@@ -16,7 +16,7 @@ export class Expense {
   @Column({ name: 'additional_detail', type: 'varchar', length: 500, nullable: true })
   additionalDetail?: string;
 
-  @Column({ type: 'date' })
+  @Column()
   date: Date;
 
   @ManyToOne(() => Person, (person) => person.incomes, { nullable: true })

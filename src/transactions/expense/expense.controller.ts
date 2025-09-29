@@ -18,7 +18,6 @@ import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { RequirePrivileges } from 'src/common/decorators/require-privileges.decorator';
 import { PrivilegesGuard } from 'src/core/auth/guards/privileges.guard';
 import { SupabaseAuthGuard } from 'src/supabase/guards/supabase-auth.guard';
-import { PaginationDto } from '../../common/dto/pagination.dto';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { ExpenseFilterDto } from './dto/expense-filter.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
@@ -36,8 +35,19 @@ export class ExpenseController {
   }
 
   @Get()
-  findAll(@Query() filter: ExpenseFilterDto, @Query() pagination: PaginationDto) {
-    return this.expenseService.findAll(filter, pagination);
+  findAll(@Query() filter: ExpenseFilterDto) {
+    return this.expenseService.findAll(filter);
+  }
+
+  @Get('totals')
+  getTotals(@Query('date') dateString: string) {
+    // Convert string to Date object and validate
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) {
+      throw new BadRequestException('Invalid date format. Use YYYY-MM-DD format.');
+    }
+
+    return this.expenseService.summarizeExpensesForDate(date);
   }
 
   @Get(':id')
@@ -59,16 +69,5 @@ export class ExpenseController {
   @UseInterceptors(FileInterceptor('file'))
   import(@UploadedFile() file: Express.Multer.File, @CurrentUser() user: { id: number }) {
     return this.expenseService.importFromExcel(file?.buffer, user.id);
-  }
-
-  @Get('totals')
-  getTotals(@Query('date') dateString: string) {
-    // Convert string to Date object and validate
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) {
-      throw new BadRequestException('Invalid date format. Use YYYY-MM-DD format.');
-    }
-
-    return this.expenseService.summarizeExpensesForDate(date);
   }
 }

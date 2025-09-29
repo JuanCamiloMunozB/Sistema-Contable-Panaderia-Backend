@@ -14,7 +14,6 @@ import { PaymentsService } from '../../catalogs/payments/payments.service';
 import { DateRangeDto } from '../../common/dto/date-range.dto';
 import { ImportResultDto } from '../../common/dto/import-result.dto';
 import { PagedResultDto } from '../../common/dto/paged-result.dto';
-import { PaginationDto } from '../../common/dto/pagination.dto';
 
 import { UserService } from '../../core/user/user.service';
 import { PersonService } from '../person/person.service';
@@ -62,7 +61,10 @@ export class ExpenseService {
       user,
     });
 
-    return this.expenseRepository.save(expense);
+    const savedExpense = await this.expenseRepository.save(expense);
+
+    // Return the expense with limited user information
+    return this.findOne(savedExpense.id);
   }
 
   /**
@@ -71,12 +73,9 @@ export class ExpenseService {
    * @param pagination Pagination options
    * @returns Paginated expense list
    */
-  async findAll(
-    filter: ExpenseFilterDto,
-    pagination: PaginationDto
-  ): Promise<PagedResultDto<Expense>> {
-    const page = Math.max(1, pagination.page ?? 1);
-    const size = Math.min(100, Math.max(1, pagination.size ?? 10));
+  async findAll(filter: ExpenseFilterDto): Promise<PagedResultDto<Expense>> {
+    const page = Math.max(1, filter.page ?? 1);
+    const size = Math.min(100, Math.max(1, filter.size ?? 10));
 
     const whereConditions = this.buildWhereConditions(filter);
 
@@ -88,6 +87,34 @@ export class ExpenseService {
         paymentMethod: true,
         paymentType: true,
         user: true,
+      },
+      select: {
+        id: true,
+        value: true,
+        additionalDetail: true,
+        date: true,
+        person: {
+          documentNumber: true,
+          documentType: true,
+          name: true,
+        },
+        expenseConcept: {
+          code: true,
+          description: true,
+        },
+        paymentMethod: {
+          code: true,
+          description: true,
+        },
+        paymentType: {
+          code: true,
+          description: true,
+        },
+        user: {
+          id: true,
+          name: true,
+          lastName: true,
+        },
       },
       order: {
         date: 'DESC',
@@ -162,6 +189,34 @@ export class ExpenseService {
         paymentMethod: true,
         paymentType: true,
         user: true,
+      },
+      select: {
+        id: true,
+        value: true,
+        additionalDetail: true,
+        date: true,
+        person: {
+          documentNumber: true,
+          documentType: true,
+          name: true,
+        },
+        expenseConcept: {
+          code: true,
+          description: true,
+        },
+        paymentMethod: {
+          code: true,
+          description: true,
+        },
+        paymentType: {
+          code: true,
+          description: true,
+        },
+        user: {
+          id: true,
+          name: true,
+          lastName: true,
+        },
       },
     });
 
@@ -249,168 +304,289 @@ export class ExpenseService {
   ): Promise<ImportResultDto<Expense>> {
     if (!fileBuffer) throw new BadRequestException('File buffer is required');
 
-    const wb = XLSX.read(fileBuffer, { type: 'buffer' });
-    const sheetName = wb.SheetNames[0];
-    const rows = XLSX.utils.sheet_to_json<ExcelRow>(wb.Sheets[sheetName] || {}, { defval: '' });
+    try {
+      const wb = XLSX.read(fileBuffer, { type: 'buffer' });
+      const sheetName = wb.SheetNames[0];
 
-    const importResult: ImportResultDto<Expense> = {
-      created: 0,
-      skipped: 0,
-      errors: [],
-      entities: [],
-    };
+      if (!sheetName) {
+        throw new BadRequestException('Excel file does not contain any worksheets');
+      }
 
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i];
-      const rowNumber = i + 2; // Excel rows start from 1, plus header row
+      const worksheet = wb.Sheets[sheetName];
+      if (!worksheet) {
+        throw new BadRequestException('Worksheet not found');
+      }
 
-      try {
-        // Validate required fields
-        if (
-          !row.date ||
-          !row.amount ||
-          !row.expenseConcept?.code ||
-          !row.paymentMethod?.code ||
-          !row.paymentType?.code
-        ) {
-          importResult.errors.push({
-            row: rowNumber,
-            reason:
-              'Missing required fields: date, amount, expenseConcept.code, paymentMethod.code, or paymentType.code',
-          });
-          importResult.skipped++;
-          continue;
-        }
+      // Get the range of the worksheet to validate structure
+      const range = XLSX.utils.decode_range(worksheet['!ref'] || 'A1');
+      if (range.e.r < 1) {
+        // At least header + 1 data row
+        throw new BadRequestException('Excel file must contain at least one data row');
+      }
 
-        // Validate date - should be a Date object and not in the future
-        if (!(row.date instanceof Date)) {
-          importResult.errors.push({
-            row: rowNumber,
-            reason: 'Invalid date format - must be a Date object',
-          });
-          importResult.skipped++;
-          continue;
-        }
+      const rows = XLSX.utils.sheet_to_json<ExcelRow>(worksheet, {
+        defval: '',
+        raw: false, // This ensures dates are parsed correctly
+      });
 
-        if (row.date > new Date()) {
-          importResult.errors.push({
-            row: rowNumber,
-            reason: 'Transaction date cannot be in the future',
-          });
-          importResult.skipped++;
-          continue;
-        }
+      // Validate Excel structure by checking first row (if exists)
+      if (rows.length > 0) {
+        this.validateExcelStructure(rows[0]);
+      }
 
-        // Validate person data if provided
-        if (
-          row.person &&
-          (!row.person.documentNumber || !row.person.documentType || !row.person.name)
-        ) {
-          importResult.errors.push({
-            row: rowNumber,
-            reason: 'Person data incomplete: documentNumber, documentType, and name are required',
-          });
-          importResult.skipped++;
-          continue;
-        }
+      const importResult: ImportResultDto<Expense> = {
+        created: 0,
+        skipped: 0,
+        errors: [],
+        entities: [],
+      };
 
-        // Parse numeric values
-        const value = Number(row.amount);
-        const expenseConceptCode = Number(row.expenseConcept.code);
-        const paymentMethodCode = Number(row.paymentMethod.code);
-        const paymentTypeCode = Number(row.paymentType.code);
-
-        // Validate numeric fields
-        if (isNaN(value) || value <= 0 || value > 99999999.99) {
-          importResult.errors.push({
-            row: rowNumber,
-            reason: 'Amount must be a positive number and not exceed 99,999,999.99',
-          });
-          importResult.skipped++;
-          continue;
-        }
-
-        if (isNaN(expenseConceptCode) || isNaN(paymentMethodCode) || isNaN(paymentTypeCode)) {
-          importResult.errors.push({
-            row: rowNumber,
-            reason:
-              'Concept code, payment method code, and payment type code must be valid numbers',
-          });
-          importResult.skipped++;
-          continue;
-        }
-
-        // Create the expense directly using the parsed data
-        const person = row.person
-          ? await this.personService.findOrCreate({
-              documentNumber: String(row.person.documentNumber),
-              documentType: String(row.person.documentType),
-              name: String(row.person.name),
-            })
-          : undefined;
-
-        // Check for duplicate expenses
-        const duplicateCheck: CreateExpenseDto = {
-          value,
-          date: row.date, // Use the validated Date object
-          expenseConceptCode,
-          paymentMethodCode,
-          paymentTypeCode,
-          additionalDetail: row.additionalDetail || undefined,
-          person: person
-            ? {
-                documentNumber: person.documentNumber,
-                documentType: person.documentType,
-                name: person.name,
-              }
-            : undefined,
-        };
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const rowNumber = i + 2; // Excel rows start from 1, plus header row
 
         try {
-          await this.checkDuplicateExpense(duplicateCheck, performedById);
-        } catch (validationError) {
+          // Validate required fields
+          if (
+            !row.date ||
+            !row.value ||
+            !row.expenseConceptCode ||
+            !row.paymentMethodCode ||
+            !row.paymentTypeCode
+          ) {
+            importResult.errors.push({
+              row: rowNumber,
+              reason:
+                'Missing required fields: date, value, expenseConceptCode, paymentMethodCode, or paymentTypeCode',
+            });
+            importResult.skipped++;
+            continue;
+          }
+
+          // Parse and validate date
+          let dateValue: Date;
+          if (typeof row.date === 'string') {
+            dateValue = new Date(row.date);
+            if (isNaN(dateValue.getTime())) {
+              importResult.errors.push({
+                row: rowNumber,
+                reason: 'Invalid date format. Expected format: YYYY-MM-DD or MM/DD/YYYY',
+              });
+              importResult.skipped++;
+              continue;
+            }
+          } else if (row.date instanceof Date) {
+            dateValue = row.date;
+          } else {
+            importResult.errors.push({
+              row: rowNumber,
+              reason: 'Date must be a valid date string or Date object',
+            });
+            importResult.skipped++;
+            continue;
+          }
+
+          // Validate date is not in the future
+          const today = new Date();
+          today.setHours(23, 59, 59, 999); // End of today
+          if (dateValue > today) {
+            importResult.errors.push({
+              row: rowNumber,
+              reason: 'Transaction date cannot be in the future',
+            });
+            importResult.skipped++;
+            continue;
+          }
+
+          // Parse and validate numeric values
+          const value = Number(row.value);
+          const expenseConceptCode = Number(row.expenseConceptCode);
+          const paymentMethodCode = Number(row.paymentMethodCode);
+          const paymentTypeCode = Number(row.paymentTypeCode);
+
+          // Validate numeric fields
+          if (isNaN(value) || value <= 0 || value > 99999999.99) {
+            importResult.errors.push({
+              row: rowNumber,
+              reason: 'Value must be a positive number and not exceed 99,999,999.99',
+            });
+            importResult.skipped++;
+            continue;
+          }
+
+          if (isNaN(expenseConceptCode) || expenseConceptCode <= 0) {
+            importResult.errors.push({
+              row: rowNumber,
+              reason: 'Expense concept code must be a valid positive number',
+            });
+            importResult.skipped++;
+            continue;
+          }
+
+          if (isNaN(paymentMethodCode) || paymentMethodCode <= 0) {
+            importResult.errors.push({
+              row: rowNumber,
+              reason: 'Payment method code must be a valid positive number',
+            });
+            importResult.skipped++;
+            continue;
+          }
+
+          if (isNaN(paymentTypeCode) || paymentTypeCode <= 0) {
+            importResult.errors.push({
+              row: rowNumber,
+              reason: 'Payment type code must be a valid positive number',
+            });
+            importResult.skipped++;
+            continue;
+          }
+
+          // Validate person data if provided
+          let personData:
+            | { documentNumber: string; documentType: string; name: string }
+            | undefined;
+          if (row.personDocumentNumber || row.personDocumentType || row.personName) {
+            if (!row.personDocumentNumber || !row.personDocumentType || !row.personName) {
+              importResult.errors.push({
+                row: rowNumber,
+                reason:
+                  'If person data is provided, all fields are required: personDocumentNumber, personDocumentType, and personName',
+              });
+              importResult.skipped++;
+              continue;
+            }
+
+            personData = {
+              documentNumber: String(row.personDocumentNumber).trim(),
+              documentType: String(row.personDocumentType).trim(),
+              name: String(row.personName).trim(),
+            };
+
+            // Validate person data constraints
+            if (personData.documentNumber.length > 15) {
+              importResult.errors.push({
+                row: rowNumber,
+                reason: 'Person document number cannot exceed 15 characters',
+              });
+              importResult.skipped++;
+              continue;
+            }
+
+            if (personData.name.length > 30) {
+              importResult.errors.push({
+                row: rowNumber,
+                reason: 'Person name cannot exceed 30 characters',
+              });
+              importResult.skipped++;
+              continue;
+            }
+          }
+
+          // Validate additional detail length
+          const additionalDetail = row.additionalDetail
+            ? String(row.additionalDetail).trim()
+            : undefined;
+          if (additionalDetail && additionalDetail.length > 500) {
+            importResult.errors.push({
+              row: rowNumber,
+              reason: 'Additional detail cannot exceed 500 characters',
+            });
+            importResult.skipped++;
+            continue;
+          }
+
+          // Create the expense DTO
+          const createDto: CreateExpenseDto = {
+            value,
+            additionalDetail,
+            date: dateValue,
+            person: personData,
+            expenseConceptCode,
+            paymentMethodCode,
+            paymentTypeCode,
+          };
+
+          // Check for duplicates before creating
+          try {
+            await this.checkDuplicateExpense(createDto, performedById);
+          } catch (validationError) {
+            importResult.errors.push({
+              row: rowNumber,
+              reason:
+                validationError instanceof Error
+                  ? validationError.message
+                  : 'Duplicate validation failed',
+            });
+            importResult.skipped++;
+            continue;
+          }
+
+          // Create the expense using the existing create method
+          const savedExpense = await this.create(createDto, performedById);
+          if (importResult.entities) {
+            importResult.entities.push(savedExpense);
+          }
+          importResult.created++;
+        } catch (error) {
           importResult.errors.push({
             row: rowNumber,
-            reason:
-              validationError instanceof Error ? validationError.message : 'Validation failed',
+            reason: error instanceof Error ? error.message : 'Unknown error occurred',
           });
           importResult.skipped++;
-          continue;
         }
-
-        // Use the existing create() method to avoid repeating entity lookups and saves
-        const createDto: CreateExpenseDto = {
-          value,
-          additionalDetail: row.additionalDetail || undefined,
-          date: row.date, // Use the validated Date object
-          // Pass minimal person info so create() will findOrCreate as needed
-          person: person
-            ? {
-                documentNumber: person.documentNumber,
-                documentType: person.documentType,
-                name: person.name,
-              }
-            : undefined,
-          expenseConceptCode,
-          paymentMethodCode,
-          paymentTypeCode,
-        };
-
-        const savedExpense = await this.create(createDto, performedById);
-        if (importResult.entities) {
-          importResult.entities.push(savedExpense);
-        }
-        importResult.created++;
-      } catch (error) {
-        importResult.errors.push({
-          row: rowNumber,
-          reason: error instanceof Error ? error.message : 'Unknown error occurred',
-        });
-        importResult.skipped++;
       }
+
+      return importResult;
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      throw new BadRequestException(
+        `Failed to process Excel file: ${error instanceof Error ? error.message : 'Unknown error'}`
+      );
+    }
+  }
+
+  /**
+   * Validates that the Excel file has the expected structure
+   * @param firstRow First data row from Excel
+   */
+  private validateExcelStructure(firstRow: Record<string, any>): void {
+    const requiredColumns = [
+      'date',
+      'value',
+      'expenseConceptCode',
+      'paymentMethodCode',
+      'paymentTypeCode',
+    ];
+
+    const optionalColumns = [
+      'additionalDetail',
+      'personDocumentNumber',
+      'personDocumentType',
+      'personName',
+    ];
+
+    const allowedColumns = [...requiredColumns, ...optionalColumns];
+    const actualColumns = Object.keys(firstRow);
+
+    // Check for missing required columns
+    const missingRequired = requiredColumns.filter((col) => !actualColumns.includes(col));
+    if (missingRequired.length > 0) {
+      throw new BadRequestException(
+        `Excel file is missing required columns: ${missingRequired.join(', ')}. ` +
+          `Required columns are: ${requiredColumns.join(', ')}`
+      );
     }
 
-    return importResult;
+    // Check for unexpected columns
+    const unexpectedColumns = actualColumns.filter((col) => !allowedColumns.includes(col));
+    if (unexpectedColumns.length > 0) {
+      throw new BadRequestException(
+        `Excel file contains unexpected columns: ${unexpectedColumns.join(', ')}. ` +
+          `Allowed columns are: ${allowedColumns.join(', ')}`
+      );
+    }
   }
 
   /**
@@ -463,6 +639,34 @@ export class ExpenseService {
         paymentType: true,
         user: true,
       },
+      select: {
+        id: true,
+        value: true,
+        additionalDetail: true,
+        date: true,
+        person: {
+          documentNumber: true,
+          documentType: true,
+          name: true,
+        },
+        expenseConcept: {
+          code: true,
+          description: true,
+        },
+        paymentMethod: {
+          code: true,
+          description: true,
+        },
+        paymentType: {
+          code: true,
+          description: true,
+        },
+        user: {
+          id: true,
+          name: true,
+          lastName: true,
+        },
+      },
       order: { date: 'DESC', id: 'DESC' },
     });
   }
@@ -473,14 +677,15 @@ export class ExpenseService {
    * @param userId User ID
    */
   private async checkDuplicateExpense(dto: CreateExpenseDto, userId: number): Promise<void> {
-    // Set date to start of day for comparison
-    const dateStartOfDay = new Date(dto.date);
-    dateStartOfDay.setHours(0, 0, 0, 0);
+    const startOfDay = new Date(dto.date);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(dto.date);
+    endOfDay.setHours(23, 59, 59, 999);
 
     const existingExpense = await this.expenseRepository.findOne({
       where: {
         value: dto.value,
-        date: dateStartOfDay,
+        date: Between(startOfDay, endOfDay),
         user: { id: userId },
         expenseConcept: { code: dto.expenseConceptCode },
       },
@@ -488,7 +693,7 @@ export class ExpenseService {
 
     if (existingExpense) {
       throw new BadRequestException(
-        'A similar expense with the same amount, date, user, and concept already exists'
+        'A similar expense with the same amount, date (day), user, and concept already exists'
       );
     }
   }
