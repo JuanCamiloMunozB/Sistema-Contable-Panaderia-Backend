@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "034aecf7-88e0-47f8-8c8d-96aa5de0ab74",
-    "name": "Supabase Auth + Users E2E + Expenses",
-    "description": "End-to-end tests for authentication, roles/privileges, user CRUD, and expense management using Supabase Auth + local users table.",
+    "name": "Supabase Auth + Users E2E + Expenses + Incomes",
+    "description": "End-to-end tests for authentication, roles/privileges, user CRUD, expense and income management using Supabase Auth + local users table.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "39827009"
   },
@@ -1328,6 +1328,751 @@
               "response": []
             }
           ]
+        },
+        {
+          "name": "Incomes",
+          "item": [
+            {
+              "name": "80 Income - Create Valid Income",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 201', () => {",
+                      "  pm.expect(pm.response.code).to.eql(201);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Response has id', () => {",
+                      "  pm.expect(response).to.have.property('id');",
+                      "});",
+                      "pm.test('Value matches', () => {",
+                      "  pm.expect(response.value).to.eql(parseInt(pm.variables.get('test_income_value')));",
+                      "});",
+                      "pm.test('Date matches', () => {",
+                      "  const expectedDate = new Date(parseInt(pm.variables.get('test_income_date'))).toISOString().split('T')[0];",
+                      "  const responseDate = new Date(response.date).toISOString().split('T')[0];",
+                      "  pm.expect(responseDate).to.eql(expectedDate);",
+                      "});",
+                      "pm.environment.set('createdIncomeId', response.id);"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":{{test_income_value}},\"additionalDetail\":\"{{test_income_detail}}\",\"date\":{{test_income_date}},\"paymentMethodCode\":{{test_payment_method_code}},\"paymentTypeCode\":{{test_payment_type_code}},\"incomeConceptCode\":{{test_income_concept_code}}}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "81 Income - Create with Person",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 201', () => {",
+                      "  pm.expect(pm.response.code).to.eql(201);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Response has id', () => {",
+                      "  pm.expect(response).to.have.property('id');",
+                      "});",
+                      "pm.test('Has person data', () => {",
+                      "  pm.expect(response).to.have.property('person');",
+                      "});",
+                      "pm.test('Person document matches', () => {",
+                      "  pm.expect(response.person.documentNumber).to.eql(pm.variables.get('test_person_document_income'));",
+                      "});",
+                      "pm.environment.set('incomeWithPersonId', response.id);"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":85000,\"additionalDetail\":\"Ingreso con persona asociada\",\"date\":{{test_income_date}},\"person\":{\"documentNumber\":\"{{test_person_document_income}}\",\"documentType\":\"{{test_person_doc_type}}\",\"name\":\"{{test_person_name_income}}\"},\"paymentMethodCode\":{{test_payment_method_code}},\"paymentTypeCode\":{{test_payment_type_code}},\"incomeConceptCode\":{{test_income_concept_code}}}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "82 Income - Create Invalid (Future Date)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 400', () => {",
+                      "  pm.expect(pm.response.code).to.eql(400);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has validation error', () => {",
+                      "  const hasDateError = response.message.some(msg => msg.includes('date'));",
+                      "  pm.expect(hasDateError).to.be.true;",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":60000,\"date\":1798675200000,\"paymentMethodCode\":{{test_payment_method_code}},\"paymentTypeCode\":{{test_payment_type_code}},\"incomeConceptCode\":{{test_income_concept_code}}}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "83 Income - Create Invalid (Negative Value)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 400', () => {",
+                      "  pm.expect(pm.response.code).to.eql(400);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has validation error', () => {",
+                      "  const hasValueError = response.message.some(msg => msg.includes('value') || msg.includes('positive'));",
+                      "  pm.expect(hasValueError).to.be.true;",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":-15000,\"date\":{{test_income_date}},\"paymentMethodCode\":{{test_payment_method_code}},\"paymentTypeCode\":{{test_payment_type_code}},\"incomeConceptCode\":{{test_income_concept_code}}}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "84 Income - Get All (No Filters)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => {",
+                      "  pm.expect(pm.response.code).to.eql(200);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has data array', () => {",
+                      "  pm.expect(Array.isArray(response.data)).to.be.true;",
+                      "});",
+                      "pm.test('Has pagination info', () => {",
+                      "  pm.expect(response).to.have.property('total');",
+                      "});",
+                      "pm.test('Has incomes', () => {",
+                      "  pm.expect(response.data.length).to.be.greaterThan(0);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income?page=1&size=10",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income"],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "size",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "85 Income - Get All with Date Filter",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => {",
+                      "  pm.expect(pm.response.code).to.eql(200);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has data array', () => {",
+                      "  pm.expect(Array.isArray(response.data)).to.be.true;",
+                      "});",
+                      "if (response.data.length > 0) {",
+                      "    pm.test('All incomes within date range', () => {",
+                      "        const dateFrom = new Date('2024-09-01');",
+                      "        const dateTo = new Date('2024-09-30');",
+                      "        const allInRange = response.data.every(income => {",
+                      "            const incomeDate = new Date(income.date);",
+                      "            return incomeDate >= dateFrom && incomeDate <= dateTo;",
+                      "        });",
+                      "        pm.expect(allInRange).to.be.true;",
+                      "    });",
+                      "}"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income?page=1&size=10&dateFrom=2024-09-01&dateTo=2024-09-30",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income"],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "dateFrom",
+                      "value": "2024-09-01"
+                    },
+                    {
+                      "key": "dateTo",
+                      "value": "2024-09-30"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "86 Income - Get by ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => {",
+                      "  pm.expect(pm.response.code).to.eql(200);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has income id', () => {",
+                      "  pm.expect(response.id).to.eql(parseInt(pm.environment.get('createdIncomeId')));",
+                      "});",
+                      "pm.test('Has required fields', () => {",
+                      "    pm.expect(response).to.have.property('value');",
+                      "    pm.expect(response).to.have.property('date');",
+                      "    pm.expect(response).to.have.property('paymentMethod');",
+                      "    pm.expect(response).to.have.property('paymentType');",
+                      "    pm.expect(response).to.have.property('incomeConcept');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income/{{createdIncomeId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "{{createdIncomeId}}"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "87 Income - Get by Invalid ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 404', () => {",
+                      "  pm.expect(pm.response.code).to.eql(404);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income/99999",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "99999"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "88 Income - Update Valid",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => {",
+                      "  pm.expect(pm.response.code).to.eql(200);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Value updated', () => {",
+                      "  pm.expect(response.value).to.eql(parseInt(pm.variables.get('updated_income_value')));",
+                      "});",
+                      "pm.test('Additional detail updated', () => {",
+                      "  pm.expect(response.additionalDetail).to.eql(pm.variables.get('updated_income_detail'));",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":{{updated_income_value}},\"additionalDetail\":\"{{updated_income_detail}}\"}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income/{{createdIncomeId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "{{createdIncomeId}}"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "89 Income - Update Invalid ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 404', () => {",
+                      "  pm.expect(pm.response.code).to.eql(404);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"value\":35000}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income/99999",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "99999"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "90 Income - Import Valid Excel",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 or 201', () => {",
+                      "  pm.expect([200, 201]).to.include(pm.response.code);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has import result', () => {",
+                      "  pm.expect(response).to.have.property('created');",
+                      "});",
+                      "pm.test('Has processed count', () => {",
+                      "  pm.expect(response).to.have.property('skipped');",
+                      "});",
+                      "if (response.errors) {",
+                      "    pm.test('Error details provided', () => {",
+                      "      pm.expect(Array.isArray(response.errors)).to.be.true;",
+                      "    });",
+                      "}"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": "{{excel_income_test_file_path}}"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income/import",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "import"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "91 Income - Import Without File",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 400', () => {",
+                      "  pm.expect(pm.response.code).to.eql(400);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": []
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/income/import",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "import"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "92 Income - Get Totals for Valid Date",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 200', () => {",
+                      "  pm.expect(pm.response.code).to.eql(200);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has total income', () => {",
+                      "  pm.expect(response).to.have.property('totalIncome');",
+                      "});",
+                      "pm.test('Has breakdown by concept', () => {",
+                      "  pm.expect(response).to.have.property('breakdownByConcept');",
+                      "});",
+                      "pm.test('Total income is number', () => {",
+                      "  pm.expect(typeof response.totalIncome).to.eql('number');",
+                      "});",
+                      "pm.test('Breakdown is object', () => {",
+                      "  pm.expect(typeof response.breakdownByConcept).to.eql('object');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income/totals?date=2024-09-15",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "totals"],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2024-09-15"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "93 Income - Get Totals Invalid Date Format",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 400', () => {",
+                      "  pm.expect(pm.response.code).to.eql(400);",
+                      "});",
+                      "const response = pm.response.json();",
+                      "pm.test('Has validation error for date', () => {",
+                      "  if (Array.isArray(response.message)) {",
+                      "    const hasDateError = response.message.some(msg => msg.includes('date') || msg.includes('valid'));",
+                      "    pm.expect(hasDateError).to.be.true;",
+                      "  } else {",
+                      "    pm.expect(response.message.includes('date') || response.message.includes('valid')).to.be.true;",
+                      "  }",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income/totals?date=invalid-date",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "totals"],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "invalid-date"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "94 Income - Delete Valid",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 or 204', () => {",
+                      "  pm.expect([200, 204]).to.include(pm.response.code);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income/{{incomeWithPersonId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "{{incomeWithPersonId}}"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "95 Income - Delete Invalid ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status 404', () => {",
+                      "  pm.expect(pm.response.code).to.eql(404);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income/99999",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "99999"]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "96 Income - Final Cleanup",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 or 204', () => {",
+                      "  pm.expect([200, 204]).to.include(pm.response.code);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/income/{{createdIncomeId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["income", "{{createdIncomeId}}"]
+                }
+              },
+              "response": []
+            }
+          ]
         }
       ],
       "auth": {
@@ -1449,6 +2194,50 @@
     },
     {
       "key": "expenseWithPersonId",
+      "value": ""
+    },
+    {
+      "key": "test_income_value",
+      "value": "175000"
+    },
+    {
+      "key": "test_income_detail",
+      "value": "Ingreso de prueba para testing E2E"
+    },
+    {
+      "key": "test_income_date",
+      "value": "1726358400000"
+    },
+    {
+      "key": "test_income_concept_code",
+      "value": "1"
+    },
+    {
+      "key": "test_person_document_income",
+      "value": "87654321"
+    },
+    {
+      "key": "test_person_name_income",
+      "value": "María García"
+    },
+    {
+      "key": "updated_income_value",
+      "value": "200000"
+    },
+    {
+      "key": "updated_income_detail",
+      "value": "Ingreso actualizado en las pruebas E2E"
+    },
+    {
+      "key": "excel_income_test_file_path",
+      "value": "./data/test_incomes.xlsx"
+    },
+    {
+      "key": "createdIncomeId",
+      "value": ""
+    },
+    {
+      "key": "incomeWithPersonId",
       "value": ""
     }
   ]
