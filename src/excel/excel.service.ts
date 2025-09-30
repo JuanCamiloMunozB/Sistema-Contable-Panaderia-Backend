@@ -253,7 +253,7 @@ export class ExcelService {
    * @param fileBuffer Buffer
    * @returns Promise<ExcelProcessResultDto>
    */
-  processUploadedExcel(fileBuffer: Buffer): Promise<ExcelProcessResultDto> {
+  processUploadedExcel(_fileBuffer: Buffer): Promise<ExcelProcessResultDto> {
     return Promise.reject(new Error('Not implemented'));
   }
 
@@ -262,7 +262,7 @@ export class ExcelService {
    * @param fileBuffer Buffer
    * @returns Promise<ExcelValidationResultDto>
    */
-  validateExcel(fileBuffer: Buffer): Promise<ExcelValidationResultDto> {
+  validateExcel(_fileBuffer: Buffer): Promise<ExcelValidationResultDto> {
     return Promise.reject(new Error('Not implemented'));
   }
 }
