@@ -3,6 +3,7 @@ import { IncomeConcept } from '../../../catalogs/concepts/entities/income-concep
 import { PaymentMethod } from '../../../catalogs/payments/entities/payment-method.entity';
 import { PaymentType } from '../../../catalogs/payments/entities/payment-type.entity';
 import { User } from '../../../core/user/entities/user.entity';
+import { DailySummary } from '../../../reports/entities/daily-summary.entity';
 import { Person } from '../../person/entities/person.entity';
 
 @Entity('incomes')
@@ -38,4 +39,8 @@ export class Income {
   @ManyToOne(() => User, (user) => user.incomes)
   @JoinColumn({ name: 'user_id' })
   user: User;
+
+  @ManyToOne(() => DailySummary, (dailySummary) => dailySummary.incomes, { nullable: true })
+  @JoinColumn({ name: 'daily_summary_id' })
+  dailySummary?: DailySummary;
 }

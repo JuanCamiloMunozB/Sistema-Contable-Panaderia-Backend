@@ -18,5 +18,6 @@ import { ExpenseService } from './expense.service';
     CatalogsModule,
     CoreModule,
   ],
+  exports: [ExpenseService],
 })
 export class ExpenseModule {}

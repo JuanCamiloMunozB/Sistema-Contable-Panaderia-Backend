@@ -23,7 +23,7 @@ Los empleados deben poder registrar todas las transacciones que resultan en ingr
   - Medio de pago utilizado (de una lista predefinida)
   - Valor de la transacción
   - Detalles adicionales relevantes (opcional)
-  - Concepto del ingreso (de venta u otros conceptos))
+  - Concepto del ingreso (de venta u otros conceptos)
   - id del empleado que realiza los registros (se deduce del empleado que haya iniciado sesion en else)
 
 ### Registro de Salidas

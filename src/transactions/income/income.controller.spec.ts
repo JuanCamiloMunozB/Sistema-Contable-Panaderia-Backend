@@ -17,7 +17,7 @@ describe('IncomeController', () => {
   let controller: IncomeController;
   let service: jest.Mocked<IncomeService>;
 
-  const mockUser = { id: 1 };
+  const mockUser = { id: 1, privileges: ['VIEW_ALL_TRANSACTIONS'] };
   const mockIncome: Income = {
     id: 1,
     value: 1500,
@@ -123,6 +123,7 @@ describe('IncomeController', () => {
       const expectedResult = {
         totalIncome: 7500,
         breakdownByConcept: { 1: 4500, 2: 3000 },
+        transactions: [mockIncome],
       };
 
       service.summarizeIncomesForDate.mockResolvedValue(expectedResult);
@@ -148,7 +149,7 @@ describe('IncomeController', () => {
       const id = 1;
       service.findOne.mockResolvedValue(mockIncome);
 
-      const result = await controller.findOne(id);
+      const result = await controller.findOne(id, mockUser);
 
       expect(service.findOne).toHaveBeenCalledWith(id);
       expect(result).toBe(mockIncome);

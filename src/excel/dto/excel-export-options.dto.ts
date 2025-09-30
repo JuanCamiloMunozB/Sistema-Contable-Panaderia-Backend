@@ -3,7 +3,7 @@ import { IsBoolean, IsOptional, IsString } from 'class-validator';
 export class ExcelExportOptionsDto {
   @IsOptional()
   @IsBoolean()
-  includeDetails?: boolean;
+  includeDetails?: boolean; // Whether to include detailed transactions
 
   @IsOptional()
   @IsString()
