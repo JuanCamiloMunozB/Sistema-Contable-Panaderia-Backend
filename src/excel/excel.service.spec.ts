@@ -6,6 +6,7 @@ import { PaymentMethod } from '../catalogs/payments/entities/payment-method.enti
 import { PaymentType } from '../catalogs/payments/entities/payment-type.entity';
 import { User } from '../core/user/entities/user.entity';
 import { DailySummary } from '../reports/entities/daily-summary.entity';
+import { MonthlyReport } from '../reports/types/monthly-report.type';
 import { Expense } from '../transactions/expense/entities/expense.entity';
 import { Income } from '../transactions/income/entities/income.entity';
 import { Person } from '../transactions/person/entities/person.entity';
@@ -202,19 +203,152 @@ describe('ExcelService', () => {
   });
 
   describe('exportMonthlyReportToExcel', () => {
-    it('should throw not implemented error', () => {
-      const monthlyReport = {} as unknown;
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-      expect(() => service.exportMonthlyReportToExcel(monthlyReport as any)).toThrow(
-        'Not implemented'
-      );
-    });
-  });
+    /** Helper: lectura segura del workbook */
+    const readWb = (buf: Buffer) => XLSX.read(buf, { type: 'buffer' });
 
-  describe('processUploadedExcel', () => {
-    it('should throw not implemented error', async () => {
-      const buffer = Buffer.from('test');
-      await expect(service.processUploadedExcel(buffer)).rejects.toThrow('Not implemented');
+    /** Helper: acceso seguro a celdas (evita no-unsafe-member-access) */
+    const cellValue = (ws: XLSX.WorkSheet, addr: string): unknown => {
+      const dict = ws as unknown as Record<string, { v?: unknown }>;
+      return dict[addr]?.v;
+    };
+
+    /** Reporte base con mezcla de tipos de fecha para validar normalización */
+    const baseMonthlyReport: MonthlyReport = {
+      year: 2023,
+      month: 10,
+      totalIncome: 30000,
+      totalExpenses: 15000,
+      totalProfit: 15000,
+      averageDailyIncome: 1000,
+      averageDailyExpenses: 500,
+      bestDay: { date: '2023-10-15', profit: 2000 },
+      worstDay: { date: '2023-10-01', profit: 100 },
+      dailyReports: [
+        {
+          date: new Date('2023-10-01'),
+          initialBalance: 0,
+          totalCashSales: 100,
+          totalCreditSales: 0,
+          totalIncome: 100,
+          totalExpenses: 0,
+          finalBalance: 100,
+          totalProfit: 100,
+          incomes: [],
+          expenses: [],
+          id: 0,
+        } as unknown as DailySummary,
+        {
+          date: '2023-10-15' as unknown as Date,
+          initialBalance: 100,
+          totalCashSales: 500,
+          totalCreditSales: 200,
+          totalIncome: 700,
+          totalExpenses: 300,
+          finalBalance: 500,
+          totalProfit: 400,
+          incomes: [],
+          expenses: [],
+          id: 0,
+        } as unknown as DailySummary,
+        {
+          date: new Date('2023-10-20').getTime() as unknown as Date,
+          initialBalance: 500,
+          totalCashSales: 800,
+          totalCreditSales: 100,
+          totalIncome: 900,
+          totalExpenses: 450,
+          finalBalance: 950,
+          totalProfit: 450,
+          incomes: [],
+          expenses: [],
+          id: 0,
+        } as unknown as DailySummary,
+      ],
+    };
+
+    it('should export monthly report to a non-empty Excel buffer', () => {
+      const buf = service.exportMonthlyReportToExcel(baseMonthlyReport);
+      expect(buf).toBeInstanceOf(Buffer);
+      expect(buf.length).toBeGreaterThan(0);
+
+      const wb = readWb(buf);
+      expect(Array.isArray(wb.SheetNames)).toBe(true);
+      expect(wb.SheetNames).toContain('Monthly Summary');
+      // por defecto includeDetails=true ⇒ incluye Daily Reports
+      expect(wb.SheetNames).toContain('Daily Reports');
+    });
+
+    it('should create "Monthly Summary" with key totals and metadata', () => {
+      const buf = service.exportMonthlyReportToExcel(baseMonthlyReport);
+      const wb = readWb(buf);
+      const ws = wb.Sheets['Monthly Summary'];
+      expect(ws).toBeDefined();
+
+      // A1=label, B1=valor (A1 notation)
+      expect(cellValue(ws, 'A1')).toBe('Year');
+      expect(cellValue(ws, 'B1')).toBe(2023);
+
+      expect(cellValue(ws, 'A2')).toBe('Month');
+      expect(cellValue(ws, 'B2')).toBe(10);
+
+      expect(cellValue(ws, 'A3')).toBe('Total Income');
+      expect(cellValue(ws, 'B3')).toBe(30000);
+
+      expect(cellValue(ws, 'A4')).toBe('Total Expenses');
+      expect(cellValue(ws, 'B4')).toBe(15000);
+
+      expect(cellValue(ws, 'A5')).toBe('Total Profit');
+      expect(cellValue(ws, 'B5')).toBe(15000);
+
+      expect(cellValue(ws, 'A8')).toBe('Best Day (date)');
+      expect(cellValue(ws, 'B8')).toBe('2023-10-15');
+    });
+
+    it('should include "Daily Reports" sheet by default with headers', () => {
+      const buf = service.exportMonthlyReportToExcel(baseMonthlyReport);
+      const wb = readWb(buf);
+      const ws = wb.Sheets['Daily Reports'];
+      expect(ws).toBeDefined();
+
+      // Con includeHeaders=true (por defecto), A1 debe ser "Date"
+      expect(cellValue(ws, 'A1')).toBe('Date');
+
+      // Filas con fechas normalizadas
+      expect(cellValue(ws, 'A2')).toBe('2023-10-01');
+      expect(cellValue(ws, 'A3')).toBe('2023-10-15');
+      expect(cellValue(ws, 'A4')).toBe('2023-10-20');
+    });
+
+    it('should omit "Daily Reports" sheet when includeDetails=false', () => {
+      const buf = service.exportMonthlyReportToExcel(baseMonthlyReport, {
+        includeDetails: false,
+      });
+      const wb = readWb(buf);
+      expect(wb.SheetNames).toContain('Monthly Summary');
+      expect(wb.SheetNames).not.toContain('Daily Reports');
+    });
+
+    it('should write details without header row when includeHeaders=false', () => {
+      const buf = service.exportMonthlyReportToExcel(baseMonthlyReport, {
+        includeDetails: true,
+        includeHeaders: false,
+      });
+      const wb = readWb(buf);
+      const ws = wb.Sheets['Daily Reports'];
+      expect(ws).toBeDefined();
+
+      // Si no hay headers, A1 debe ser la primera fecha, no "Date"
+      expect(cellValue(ws, 'A1')).toBe('2023-10-01');
+      // La segunda fila debe ser la segunda fecha
+      expect(cellValue(ws, 'A2')).toBe('2023-10-15');
+    });
+
+    it('should handle empty dailyReports by creating only "Monthly Summary"', () => {
+      const emptyReport: MonthlyReport = { ...baseMonthlyReport, dailyReports: [] };
+      const buf = service.exportMonthlyReportToExcel(emptyReport);
+      const wb = readWb(buf);
+      expect(wb.SheetNames).toContain('Monthly Summary');
+      expect(wb.SheetNames).not.toContain('Daily Reports');
     });
   });
 

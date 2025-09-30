@@ -235,8 +235,99 @@ describe('ReportsService', () => {
   });
 
   describe('getMonthlyReport', () => {
-    it('should throw not implemented error', async () => {
-      await expect(service.getMonthlyReport(2023, 10)).rejects.toThrow('Not implemented');
+    it('should validate year and month', async () => {
+      // año inválido (0)
+      await expect(service.getMonthlyReport(0, 10)).rejects.toThrow(BadRequestException);
+      // mes inválido (0)
+      await expect(service.getMonthlyReport(2023, 0)).rejects.toThrow(BadRequestException);
+      // mes inválido (> 12)
+      await expect(service.getMonthlyReport(2023, 13)).rejects.toThrow(BadRequestException);
+      // año no entero
+      await expect(service.getMonthlyReport(2023.5, 10)).rejects.toThrow(BadRequestException);
+      // año NaN
+      await expect(service.getMonthlyReport(Number.NaN, 10)).rejects.toThrow(BadRequestException);
+      // mes NaN
+      await expect(service.getMonthlyReport(2023, Number.NaN)).rejects.toThrow(BadRequestException);
+    });
+
+    it('should return aggregated totals, averages and best/worst day', async () => {
+      // mezcla de fechas como Date, string ISO y number (timestamp) para cubrir normalización
+      const raw = [
+        {
+          id: 1,
+          date: new Date(2023, 9, 1), // 2023-10-01
+          totalIncome: 1000,
+          totalExpenses: 900,
+          totalProfit: 100,
+        },
+        {
+          id: 2,
+          date: '2023-10-15', // string ISO
+          totalIncome: 2500,
+          totalExpenses: 500,
+          totalProfit: 2000,
+        },
+        {
+          id: 3,
+          date: new Date(2023, 9, 20).getTime(), // number
+          totalIncome: 1500,
+          totalExpenses: 700,
+          totalProfit: 800,
+        },
+      ] as unknown as DailySummary[];
+
+      dailySummaryRepository.find?.mockResolvedValue(raw);
+
+      const report = await service.getMonthlyReport(2023, 10);
+
+      // totales
+      expect(report.totalIncome).toBe(1000 + 2500 + 1500);
+      expect(report.totalExpenses).toBe(900 + 500 + 700);
+      expect(report.totalProfit).toBe(100 + 2000 + 800);
+
+      // promedios sobre 3 días
+      expect(report.averageDailyIncome).toBe(report.totalIncome / 3);
+      expect(report.averageDailyExpenses).toBe(report.totalExpenses / 3);
+
+      // mejor / peor día por profit
+      expect(report.bestDay).toEqual({ date: '2023-10-15', profit: 2000 });
+      expect(report.worstDay).toEqual({ date: '2023-10-01', profit: 100 });
+
+      // debe regresar los dailyReports ordenados ASC por fecha
+      expect(report.dailyReports.length).toBe(3);
+      expect((report.dailyReports[0].date as unknown as Date).toISOString().slice(0, 10)).toBe(
+        '2023-10-01'
+      );
+      expect((report.dailyReports[1].date as unknown as Date).toISOString().slice(0, 10)).toBe(
+        '2023-10-15'
+      );
+      expect((report.dailyReports[2].date as unknown as Date).toISOString().slice(0, 10)).toBe(
+        '2023-10-20'
+      );
+
+      // verifica que se use Between con el rango del mes y order ASC
+      expect(dailySummaryRepository.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+          where: expect.objectContaining({ date: expect.anything() }),
+          order: { date: 'ASC' },
+        })
+      );
+    });
+
+    it('should handle empty month data returning zeros and empty best/worst', async () => {
+      dailySummaryRepository.find?.mockResolvedValue([]);
+
+      const report = await service.getMonthlyReport(2024, 2);
+
+      expect(report.totalIncome).toBe(0);
+      expect(report.totalExpenses).toBe(0);
+      expect(report.totalProfit).toBe(0);
+      expect(report.averageDailyIncome).toBe(0);
+      expect(report.averageDailyExpenses).toBe(0);
+      expect(report.bestDay).toEqual({ date: '', profit: 0 });
+      expect(report.worstDay).toEqual({ date: '', profit: 0 });
+      expect(report.dailyReports).toEqual([]);
     });
   });
 

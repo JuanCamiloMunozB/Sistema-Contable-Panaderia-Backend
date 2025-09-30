@@ -286,8 +286,9 @@ describe('ReportsController', () => {
       expect(mockReportsService.getMonthlyReport).toHaveBeenCalledWith(2023, 10);
       expect(mockExcelService.exportMonthlyReportToExcel).toHaveBeenCalledWith(
         mockMonthlyReport,
-        query
+        expect.objectContaining({ includeDetails: true })
       );
+
       expect(mockResponseSet).toHaveBeenCalledWith({
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition': 'attachment; filename="monthly-report-2023-10.xlsx"',
@@ -303,12 +304,12 @@ describe('ReportsController', () => {
       mockReportsService.getMonthlyReport.mockResolvedValue(mockMonthlyReport);
       mockExcelService.exportMonthlyReportToExcel.mockReturnValue(mockBuffer);
 
-      await controller.exportMonthlyReport(mockResponse);
+      await controller.exportMonthlyReport(mockResponse, {} as unknown as MonthlyExportQueryDto);
 
       expect(mockReportsService.getMonthlyReport).toHaveBeenCalledWith(currentYear, currentMonth);
       expect(mockExcelService.exportMonthlyReportToExcel).toHaveBeenCalledWith(
         mockMonthlyReport,
-        undefined
+        expect.any(Object)
       );
       expect(mockResponseSet).toHaveBeenCalledWith({
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
