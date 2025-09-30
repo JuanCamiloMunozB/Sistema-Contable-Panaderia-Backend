@@ -1,17 +1,24 @@
-import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class CreatePersonDto {
-  @IsNotEmpty()
+  @ApiPropertyOptional({ description: 'Número de documento', maxLength: 15 })
+  @IsOptional()
   @IsString()
   @MaxLength(15)
-  documentNumber: string;
-
   @IsNotEmpty()
+  documentNumber?: string;
+
+  @ApiPropertyOptional({ description: 'Tipo de documento' })
+  @IsOptional()
   @IsString()
-  documentType: string;
-
   @IsNotEmpty()
+  documentType?: string;
+
+  @ApiPropertyOptional({ description: 'Nombre de la persona', maxLength: 30 })
+  @IsOptional()
   @IsString()
   @MaxLength(30)
-  name: string;
+  @IsNotEmpty()
+  name?: string;
 }

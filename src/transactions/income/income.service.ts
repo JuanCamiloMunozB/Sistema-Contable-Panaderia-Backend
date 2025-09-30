@@ -4,6 +4,7 @@ import {
   Between,
   FindOptionsWhere,
   ILike,
+  IsNull,
   LessThanOrEqual,
   MoreThanOrEqual,
   Repository,
@@ -722,18 +723,20 @@ export class IncomeService {
     const endOfDay = new Date(dto.date);
     endOfDay.setHours(23, 59, 59, 999);
 
-    const existingIncome = await this.incomeRepository.findOne({
-      where: {
-        value: dto.value,
-        date: Between(startOfDay, endOfDay),
-        user: { id: userId },
-        incomeConcept: { code: dto.incomeConceptCode },
-      },
-    });
+    const where: FindOptionsWhere<Income> = {
+      value: dto.value,
+      date: Between(startOfDay, endOfDay),
+      user: { id: userId },
+      incomeConcept: { code: dto.incomeConceptCode },
+      ...(dto.person?.documentNumber
+        ? { person: { documentNumber: dto.person.documentNumber } } // mismo día, monto, concepto y MISMA persona
+        : { person: IsNull() }), // o bien, que no tenga persona
+    };
 
-    if (existingIncome) {
+    const existing = await this.incomeRepository.findOne({ where });
+    if (existing) {
       throw new BadRequestException(
-        'A similar income with the same amount, date (day), user, and concept already exists'
+        'A similar income with the same amount, date (day), user, concept, and person already exists'
       );
     }
   }
