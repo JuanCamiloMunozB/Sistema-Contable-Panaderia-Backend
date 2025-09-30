@@ -9,6 +9,7 @@
 - **Martín Gómez Caicedo** - [GitHub](https://github.com/Electromayonaise)
 - **Juan Camilo Muñoz** - [GitHub](https://github.com/JuanCamiloMunozB)
 
+## Informe - Se encuentra en [doc/informe.md](https://github.com/Computacion-3/taller-nest-bueno/tree/main/doc/informe.md) 
 ## Necesidades del Sistema
 
 ### Registro de Entradas
