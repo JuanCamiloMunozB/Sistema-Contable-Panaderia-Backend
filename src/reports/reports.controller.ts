@@ -19,7 +19,6 @@ export class ReportsController {
   @Get('daily')
   @RequirePrivileges('VIEW_REPORTS')
   getDailySummary(@Query('date') date?: string) {
-    // Si no llega "date", usar el día actual (YYYY-MM-DD)
     const targetDate = date ?? new Date().toISOString().slice(0, 10);
     return this.reportsService.getOrCreateDailySummary(targetDate);
   }
@@ -51,13 +50,23 @@ export class ReportsController {
 
   @Get('monthly/export')
   @RequirePrivileges('EXPORT_REPORTS')
-  async exportMonthlyReport(@Res() res: Response, @Query() query?: MonthlyExportQueryDto) {
+  async exportMonthlyReport(@Res() res: Response, @Query() query: MonthlyExportQueryDto) {
     const now = new Date();
     const targetYear = query?.year ?? now.getFullYear();
     const targetMonth = query?.month ?? now.getMonth() + 1;
 
+    // Genera el reporte con año/mes
     const monthlyReport = await this.reportsService.getMonthlyReport(targetYear, targetMonth);
-    const buffer = this.excelService.exportMonthlyReportToExcel(monthlyReport, query);
+
+    // Pasa SOLO las opciones de Excel válidas
+    const { includeDetails, includeHeaders, sheetName, formatVersion } = query ?? {};
+    const buffer = this.excelService.exportMonthlyReportToExcel(monthlyReport, {
+      includeDetails,
+      includeHeaders,
+      sheetName,
+      formatVersion,
+    });
+
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="monthly-report-${targetYear}-${targetMonth}.xlsx"`,

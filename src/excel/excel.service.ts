@@ -8,6 +8,25 @@ import { ExcelValidationResultDto } from './dto/excel-validation-result.dto';
 
 @Injectable()
 export class ExcelService {
+  /** Normaliza fechas a 'YYYY-MM-DD' sin usar `any` */
+  private formatDateCell(input: unknown): string {
+    if (input instanceof Date && !isNaN(input.getTime())) {
+      return input.toISOString().split('T')[0];
+    }
+    if (typeof input === 'string') {
+      // Acepta 'YYYY-MM-DD' tal cual
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input);
+      if (m) return input;
+      const d = new Date(input);
+      return isNaN(d.getTime()) ? '' : d.toISOString().split('T')[0];
+    }
+    if (typeof input === 'number') {
+      const d = new Date(input);
+      return isNaN(d.getTime()) ? '' : d.toISOString().split('T')[0];
+    }
+    return '';
+  }
+
   /**
    * Exports a single DailySummary (report) to an Excel Buffer
    * @param summary DailySummary
@@ -160,7 +179,73 @@ export class ExcelService {
     monthlyReport: MonthlyReport,
     options?: ExcelExportOptionsDto
   ): Buffer {
-    throw new Error('Not implemented');
+    const workbook = XLSX.utils.book_new();
+
+    const exportOptions = {
+      includeDetails: options?.includeDetails ?? true,
+      includeHeaders: options?.includeHeaders ?? true,
+      ...options,
+    };
+
+    const summaryRows: (string | number)[][] = [
+      ['Year', monthlyReport.year],
+      ['Month', monthlyReport.month],
+      ['Total Income', monthlyReport.totalIncome],
+      ['Total Expenses', monthlyReport.totalExpenses],
+      ['Total Profit', monthlyReport.totalProfit],
+      ['Average Daily Income', monthlyReport.averageDailyIncome],
+      ['Average Daily Expenses', monthlyReport.averageDailyExpenses],
+      ['Best Day (date)', monthlyReport.bestDay?.date || ''],
+      ['Best Day (profit)', monthlyReport.bestDay?.profit ?? 0],
+      ['Worst Day (date)', monthlyReport.worstDay?.date || ''],
+      ['Worst Day (profit)', monthlyReport.worstDay?.profit ?? 0],
+      ['Days Count', monthlyReport.dailyReports?.length ?? 0],
+    ];
+    const monthlySummaryWs = XLSX.utils.aoa_to_sheet(summaryRows);
+    monthlySummaryWs['!cols'] = [{ width: 24 }, { width: 18 }];
+    XLSX.utils.book_append_sheet(workbook, monthlySummaryWs, 'Monthly Summary');
+
+    if (exportOptions.includeDetails && monthlyReport.dailyReports?.length) {
+      const headers = [
+        'Date',
+        'Initial Balance',
+        'Cash Sales',
+        'Credit Sales',
+        'Total Income',
+        'Total Expenses',
+        'Final Balance',
+        'Total Profit',
+      ];
+      const detailRows: (string | number)[][] = exportOptions.includeHeaders ? [headers] : [];
+      for (const d of monthlyReport.dailyReports) {
+        const dateStr = this.formatDateCell((d as unknown as { date?: unknown }).date);
+        const row: (string | number)[] = [
+          dateStr,
+          d.initialBalance ?? 0,
+          d.totalCashSales ?? 0,
+          d.totalCreditSales ?? 0,
+          d.totalIncome ?? 0,
+          d.totalExpenses ?? 0,
+          d.finalBalance ?? 0,
+          d.totalProfit ?? 0,
+        ];
+        detailRows.push(row);
+      }
+      const dailyWs = XLSX.utils.aoa_to_sheet(detailRows);
+      dailyWs['!cols'] = [
+        { width: 12 },
+        { width: 16 },
+        { width: 12 },
+        { width: 13 },
+        { width: 14 },
+        { width: 15 },
+        { width: 14 },
+        { width: 13 },
+      ];
+      XLSX.utils.book_append_sheet(workbook, dailyWs, 'Daily Reports');
+    }
+
+    return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
   }
 
   /**

@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Between, Repository } from 'typeorm';
 import { isValidDateString } from '../common/utils/date.utils';
 import { ExpenseService } from '../transactions/expense/expense.service';
 import { IncomeService } from '../transactions/income/income.service';
@@ -17,21 +17,40 @@ export class ReportsService {
     private readonly expenseService: ExpenseService
   ) {}
 
+  /** Helper: convierte Date|string|number a 'YYYY-MM-DD' de forma segura */
+  private toISODateSafely(d: unknown): string {
+    if (d instanceof Date) return d.toISOString().split('T')[0];
+    if (typeof d === 'string') {
+      // formato 'YYYY-MM-DD' → construye Date local segura
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+      if (m) {
+        const y = Number(m[1]),
+          mo = Number(m[2]),
+          da = Number(m[3]);
+        const dt = new Date(y, mo - 1, da);
+        return isNaN(dt.getTime()) ? '' : dt.toISOString().split('T')[0];
+      }
+      const dt = new Date(d);
+      return isNaN(dt.getTime()) ? '' : dt.toISOString().split('T')[0];
+    }
+    if (typeof d === 'number') {
+      const dt = new Date(d);
+      return isNaN(dt.getTime()) ? '' : dt.toISOString().split('T')[0];
+    }
+    return '';
+  }
+
   /**
-   * Gets or creates a daily report for a specific date
-   * If the report doesn't exist, it will be automatically generated
-   * @param date Date in YYYY-MM-DD format
-   * @returns The daily summary with all calculated values
+   * Obtiene o crea el reporte diario para una fecha (YYYY-MM-DD)
    */
   async getOrCreateDailySummary(date: string): Promise<DailySummary> {
     if (!isValidDateString(date)) {
       throw new BadRequestException('Invalid date format. Use YYYY-MM-DD.');
     }
 
-    // Try to find existing summary
-    // Create date object without timezone issues by parsing the date string components
-    const [year, month, day] = date.split('-').map(Number);
-    const targetDate = new Date(year, month - 1, day); // month is 0-indexed
+    // Construye Date sin TZ
+    const [y, m, d] = date.split('-').map(Number);
+    const targetDate = new Date(y, m - 1, d);
 
     const existingSummary = await this.dailySummaryRepository.findOne({
       where: { date: targetDate },
@@ -53,75 +72,119 @@ export class ReportsService {
       },
     });
 
-    if (existingSummary) {
-      return existingSummary;
-    }
+    if (existingSummary) return existingSummary;
 
-    // Generate new summary if not found
     return this.calculateDailySummary(date);
   }
 
   /**
-   * Gets monthly consolidated report with income, expenses and profit analysis
-   * @param year Year number
-   * @param month Month number (1-12)
-   * @returns Monthly summary with statistics and charts data
+   * Reporte mensual consolidado
    */
   async getMonthlyReport(year: number, month: number): Promise<MonthlyReport> {
-    throw new Error('Not implemented');
+    if (!Number.isInteger(year) || year <= 0) {
+      throw new BadRequestException('Invalid year. Use a positive integer.');
+    }
+    if (!Number.isInteger(month) || month < 1 || month > 12) {
+      throw new BadRequestException('Invalid month. Use a number from 1 to 12.');
+    }
+
+    // Rango del mes
+    const startDate = new Date(year, month - 1, 1);
+    const endDate = new Date(year, month, 0); // último día del mes
+
+    // Fetch
+    const rawDailyReports = await this.dailySummaryRepository.find({
+      where: { date: Between(startDate, endDate) },
+      order: { date: 'ASC' },
+    });
+
+    // Normaliza date a Date real (si vino como string)
+    const dailyReports = rawDailyReports.map((r) => {
+      if (r.date instanceof Date) return r;
+      const asString = r.date as unknown as string;
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(asString);
+      const normalized = m
+        ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+        : new Date(asString);
+      return { ...r, date: normalized };
+    });
+
+    // Acumulados
+    const totalIncome = dailyReports.reduce((acc, d) => acc + (d.totalIncome ?? 0), 0);
+    const totalExpenses = dailyReports.reduce((acc, d) => acc + (d.totalExpenses ?? 0), 0);
+    const totalProfit = dailyReports.reduce((acc, d) => acc + (d.totalProfit ?? 0), 0);
+
+    // Promedios sobre días existentes
+    const daysCount = dailyReports.length || 1;
+    const averageDailyIncome = totalIncome / daysCount;
+    const averageDailyExpenses = totalExpenses / daysCount;
+
+    // Mejor / peor día por profit
+    let bestDay = { date: '', profit: 0 };
+    let worstDay = { date: '', profit: 0 };
+
+    if (dailyReports.length) {
+      const sortedByProfit = [...dailyReports].sort(
+        (a, b) => (b.totalProfit ?? 0) - (a.totalProfit ?? 0)
+      );
+      const best = sortedByProfit[0];
+      const worst = sortedByProfit[sortedByProfit.length - 1];
+      bestDay = { date: this.toISODateSafely(best.date), profit: best.totalProfit ?? 0 };
+      worstDay = { date: this.toISODateSafely(worst.date), profit: worst.totalProfit ?? 0 };
+    }
+
+    const report: MonthlyReport = {
+      month,
+      year,
+      totalIncome,
+      totalExpenses,
+      totalProfit,
+      dailyReports,
+      averageDailyIncome,
+      averageDailyExpenses,
+      bestDay,
+      worstDay,
+    };
+
+    return report;
   }
 
   /**
-   * Recalculates an existing daily report based on current transaction data
-   * Updates the summary when transactions are modified after report creation
-   * @param date Date in YYYY-MM-DD format
-   * @returns The recalculated daily summary
+   * Recalcula un reporte diario existente
    */
   async recalculateDailyReport(date: string): Promise<DailySummary> {
     if (!isValidDateString(date)) {
       throw new BadRequestException('Invalid date format. Use YYYY-MM-DD.');
     }
-
-    // Delete existing summary if it exists
     await this.dailySummaryRepository.delete({ date: new Date(date) });
-
-    // Generate new summary
     return this.calculateDailySummary(date);
   }
 
   /**
-   * Generates a daily report for a specific date
-   * Used by managers to force report generation
-   * @param date Date in YYYY-MM-DD format
-   * @returns The generated daily summary
+   * Calcula y guarda un reporte diario
    */
   private async calculateDailySummary(date: string): Promise<DailySummary> {
     if (!isValidDateString(date)) {
       throw new BadRequestException('Invalid date format. Use YYYY-MM-DD.');
     }
 
-    // Create date object without timezone issues
-    const [year, month, day] = date.split('-').map(Number);
-    const targetDate = new Date(year, month - 1, day);
+    const [y, m, d] = date.split('-').map(Number);
+    const targetDate = new Date(y, m - 1, d);
 
-    // Get all incomes and expenses for the day using the summary methods
     const incomeData = await this.incomeService.summarizeIncomesForDate(targetDate);
     const expenseData = await this.expenseService.summarizeExpensesForDate(targetDate);
 
-    // Calculate totals
     const totalIncome = incomeData.totalIncome;
     const totalExpenses = expenseData.totalExpense;
 
-    // Calculate cash and credit sales (where cash sales (contado) code is 1 and credit (credito) code is 2)
     const totalCashSales = incomeData.transactions
-      .filter((income) => income.paymentType?.code === 1)
-      .reduce((sum, income) => sum + income.value, 0);
+      .filter((i) => i.paymentType?.code === 1)
+      .reduce((sum, i) => sum + i.value, 0);
 
     const totalCreditSales = incomeData.transactions
-      .filter((income) => income.paymentType?.code === 2)
-      .reduce((sum, income) => sum + income.value, 0);
+      .filter((i) => i.paymentType?.code === 2)
+      .reduce((sum, i) => sum + i.value, 0);
 
-    // Get previous day's final balance as initial balance
     const previousDate = new Date(targetDate);
     previousDate.setDate(previousDate.getDate() - 1);
 
@@ -132,15 +195,12 @@ export class ReportsService {
       });
       initialBalance = previousSummary?.finalBalance || 0;
     } catch {
-      // If no previous summary exists, initial balance is 0
       initialBalance = 0;
     }
 
-    // Calculate final balance and profit
     const finalBalance = initialBalance + totalIncome - totalExpenses;
     const totalProfit = totalIncome - totalExpenses;
 
-    // Create and save the daily summary
     const dailySummary = this.dailySummaryRepository.create({
       date: targetDate,
       initialBalance,
@@ -150,7 +210,6 @@ export class ReportsService {
       totalExpenses,
       finalBalance,
       totalProfit,
-      // Associate the transactions to the summary
       incomes: incomeData.transactions,
       expenses: expenseData.transactions,
     });
@@ -158,24 +217,16 @@ export class ReportsService {
     return await this.dailySummaryRepository.save(dailySummary);
   }
 
-  /**
-   * Scheduled job that runs daily at midnight to generate missing daily reports
-   * Ensures all days have a report, even if no transactions occurred or if the day was missed
-   */
+  /** Job nocturno para generar faltantes */
   @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
   async handleDailySummaryJob() {
     try {
-      // Generate report for yesterday (since we run at midnight, we want previous day)
       const yesterday = new Date();
       yesterday.setDate(yesterday.getDate() - 1);
       const yesterdayStr = yesterday.toISOString().split('T')[0];
 
-      // Check if report already exists
-      const existingReport = await this.dailySummaryRepository.findOne({
-        where: { date: yesterday },
-      });
-
-      if (!existingReport) {
+      const existing = await this.dailySummaryRepository.findOne({ where: { date: yesterday } });
+      if (!existing) {
         console.log(`Generating daily summary for ${yesterdayStr}`);
         await this.calculateDailySummary(yesterdayStr);
         console.log(`Daily summary generated successfully for ${yesterdayStr}`);
@@ -184,7 +235,6 @@ export class ReportsService {
       }
     } catch (error) {
       console.error('Error in daily summary job:', error);
-      // Don't rethrow - we don't want to crash the app :P
     }
   }
 }
