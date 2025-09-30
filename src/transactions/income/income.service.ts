@@ -586,24 +586,61 @@ export class IncomeService {
   }
 
   /**
-   * Summarizes incomes for a specific date
+   * Summarizes incomes for a specific date and returns individual transactions
    * @param date Date object
-   * @returns Income summary with breakdown by concept
+   * @returns Income summary with breakdown by concept and individual transactions
    */
-  async summarizeIncomesForDate(
-    date: Date
-  ): Promise<{ totalIncome: number; breakdownByConcept: Record<number, number> }> {
+  async summarizeIncomesForDate(date: Date): Promise<{
+    totalIncome: number;
+    breakdownByConcept: Record<number, number>;
+    transactions: Income[];
+  }> {
     // Set date to start of day to ensure we get all incomes for that date
     const startOfDay = new Date(date);
     startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
 
     const incomes = await this.incomeRepository.find({
       where: {
-        date: startOfDay,
+        date: Between(startOfDay, endOfDay),
       },
       relations: {
+        person: true,
         incomeConcept: true,
+        paymentMethod: true,
+        paymentType: true,
+        user: true,
       },
+      select: {
+        id: true,
+        value: true,
+        additionalDetail: true,
+        date: true,
+        person: {
+          documentNumber: true,
+          documentType: true,
+          name: true,
+        },
+        incomeConcept: {
+          code: true,
+          description: true,
+        },
+        paymentMethod: {
+          code: true,
+          description: true,
+        },
+        paymentType: {
+          code: true,
+          description: true,
+        },
+        user: {
+          id: true,
+          name: true,
+          lastName: true,
+        },
+      },
+      order: { date: 'DESC', id: 'DESC' },
     });
 
     const totalIncome = incomes.reduce((sum, income) => sum + income.value, 0);
@@ -615,7 +652,11 @@ export class IncomeService {
       {} as Record<number, number>
     );
 
-    return { totalIncome, breakdownByConcept };
+    return {
+      totalIncome,
+      breakdownByConcept,
+      transactions: incomes,
+    };
   }
 
   /**

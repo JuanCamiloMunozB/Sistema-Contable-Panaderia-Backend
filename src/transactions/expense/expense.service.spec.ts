@@ -465,10 +465,50 @@ describe('ExpenseService', () => {
 
       const result = await service.summarizeExpensesForDate(testDate);
 
+      // Check that repository.find was called with the correct structure
       expect(repository.find).toHaveBeenCalledWith({
         where: {
-          date: expect.any(Date),
+          date: expect.objectContaining({
+            _type: 'between',
+            _value: expect.any(Array),
+          }),
         },
+        relations: {
+          person: true,
+          expenseConcept: true,
+          paymentMethod: true,
+          paymentType: true,
+          user: true,
+        },
+        select: {
+          id: true,
+          value: true,
+          additionalDetail: true,
+          date: true,
+          person: {
+            documentNumber: true,
+            documentType: true,
+            name: true,
+          },
+          expenseConcept: {
+            code: true,
+            description: true,
+          },
+          paymentMethod: {
+            code: true,
+            description: true,
+          },
+          paymentType: {
+            code: true,
+            description: true,
+          },
+          user: {
+            id: true,
+            name: true,
+            lastName: true,
+          },
+        },
+        order: { date: 'DESC', id: 'DESC' },
       });
 
       expect(result.totalExpense).toBe(1800);
@@ -476,6 +516,7 @@ describe('ExpenseService', () => {
         1: 1300,
         2: 500,
       });
+      expect(result.transactions).toEqual(expenses);
     });
 
     it('should return zero totals when no expenses found', async () => {

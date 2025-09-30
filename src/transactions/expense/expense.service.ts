@@ -590,21 +590,61 @@ export class ExpenseService {
   }
 
   /**
-   * Summarizes expenses for a specific date
+   * Summarizes expenses for a specific date and returns individual transactions
    * @param date Date object
-   * @returns Expense summary with breakdown by concept
+   * @returns Expense summary with breakdown by concept and individual transactions
    */
-  async summarizeExpensesForDate(
-    date: Date
-  ): Promise<{ totalExpense: number; breakdownByConcept: Record<number, number> }> {
+  async summarizeExpensesForDate(date: Date): Promise<{
+    totalExpense: number;
+    breakdownByConcept: Record<number, number>;
+    transactions: Expense[];
+  }> {
     // Set date to start of day to ensure we get all expenses for that date
     const startOfDay = new Date(date);
     startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
 
     const expenses = await this.expenseRepository.find({
       where: {
-        date: startOfDay,
+        date: Between(startOfDay, endOfDay),
       },
+      relations: {
+        person: true,
+        expenseConcept: true,
+        paymentMethod: true,
+        paymentType: true,
+        user: true,
+      },
+      select: {
+        id: true,
+        value: true,
+        additionalDetail: true,
+        date: true,
+        person: {
+          documentNumber: true,
+          documentType: true,
+          name: true,
+        },
+        expenseConcept: {
+          code: true,
+          description: true,
+        },
+        paymentMethod: {
+          code: true,
+          description: true,
+        },
+        paymentType: {
+          code: true,
+          description: true,
+        },
+        user: {
+          id: true,
+          name: true,
+          lastName: true,
+        },
+      },
+      order: { date: 'DESC', id: 'DESC' },
     });
 
     const totalExpense = expenses.reduce((sum, expense) => sum + expense.value, 0);
@@ -616,7 +656,11 @@ export class ExpenseService {
       {} as Record<number, number>
     );
 
-    return { totalExpense, breakdownByConcept };
+    return {
+      totalExpense,
+      breakdownByConcept,
+      transactions: expenses,
+    };
   }
 
   /**

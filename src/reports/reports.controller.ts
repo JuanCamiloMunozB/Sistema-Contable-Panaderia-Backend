@@ -1,11 +1,15 @@
-import { Controller, Get, ParseIntPipe, Query, Res } from '@nestjs/common';
+import { Controller, Get, ParseIntPipe, Query, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
+import { RequirePrivileges } from '../common/decorators/require-privileges.decorator';
+import { PrivilegesGuard } from '../core/auth/guards/privileges.guard';
 import { ExcelService } from '../excel/excel.service';
+import { SupabaseAuthGuard } from '../supabase/guards/supabase-auth.guard';
 import { DailyExportQueryDto } from './dto/daily-export-options.dto';
 import { MonthlyExportQueryDto } from './dto/monthly-export-options.dto';
 import { ReportsService } from './reports.service';
 
 @Controller('reports')
+@UseGuards(SupabaseAuthGuard, PrivilegesGuard)
 export class ReportsController {
   constructor(
     private readonly reportsService: ReportsService,
@@ -13,6 +17,7 @@ export class ReportsController {
   ) {}
 
   @Get('daily')
+  @RequirePrivileges('VIEW_REPORTS')
   getDailySummary(@Query('date') date?: string) {
     // Si no llega "date", usar el día actual (YYYY-MM-DD)
     const targetDate = date ?? new Date().toISOString().slice(0, 10);
@@ -20,10 +25,11 @@ export class ReportsController {
   }
 
   @Get('daily/export')
+  @RequirePrivileges('EXPORT_REPORTS')
   async exportDailySummary(@Res() res: Response, @Query() query?: DailyExportQueryDto) {
     const targetDate = query?.date ?? new Date().toISOString().slice(0, 10);
     const dailySummary = await this.reportsService.getOrCreateDailySummary(targetDate);
-    const buffer = await this.excelService.exportSummaryToExcel(dailySummary, query);
+    const buffer = this.excelService.exportSummaryToExcel(dailySummary, query);
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="daily-report-${targetDate}.xlsx"`,
@@ -32,6 +38,7 @@ export class ReportsController {
   }
 
   @Get('monthly')
+  @RequirePrivileges('VIEW_REPORTS')
   getMonthlyReport(
     @Query('year', ParseIntPipe) year?: number,
     @Query('month', ParseIntPipe) month?: number
@@ -43,13 +50,14 @@ export class ReportsController {
   }
 
   @Get('monthly/export')
+  @RequirePrivileges('EXPORT_REPORTS')
   async exportMonthlyReport(@Res() res: Response, @Query() query?: MonthlyExportQueryDto) {
     const now = new Date();
     const targetYear = query?.year ?? now.getFullYear();
     const targetMonth = query?.month ?? now.getMonth() + 1;
 
     const monthlyReport = await this.reportsService.getMonthlyReport(targetYear, targetMonth);
-    const buffer = await this.excelService.exportMonthlyReportToExcel(monthlyReport, query);
+    const buffer = this.excelService.exportMonthlyReportToExcel(monthlyReport, query);
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="monthly-report-${targetYear}-${targetMonth}.xlsx"`,

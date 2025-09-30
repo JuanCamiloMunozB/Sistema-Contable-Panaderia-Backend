@@ -17,7 +17,7 @@ describe('ExpenseController', () => {
   let controller: ExpenseController;
   let service: jest.Mocked<ExpenseService>;
 
-  const mockUser = { id: 1 };
+  const mockUser = { id: 1, privileges: ['VIEW_ALL_TRANSACTIONS'] };
   const mockExpense: Expense = {
     id: 1,
     value: 1000,
@@ -123,6 +123,7 @@ describe('ExpenseController', () => {
       const expectedResult = {
         totalExpense: 5000,
         breakdownByConcept: { 1: 3000, 2: 2000 },
+        transactions: [mockExpense],
       };
 
       service.summarizeExpensesForDate.mockResolvedValue(expectedResult);
@@ -148,7 +149,7 @@ describe('ExpenseController', () => {
       const id = 1;
       service.findOne.mockResolvedValue(mockExpense);
 
-      const result = await controller.findOne(id);
+      const result = await controller.findOne(id, mockUser);
 
       expect(service.findOne).toHaveBeenCalledWith(id);
       expect(result).toBe(mockExpense);
