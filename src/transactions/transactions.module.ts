@@ -4,5 +4,6 @@ import { IncomeModule } from './income/income.module';
 
 @Module({
   imports: [IncomeModule, ExpenseModule],
+  exports: [IncomeModule, ExpenseModule],
 })
 export class TransactionsModule {}

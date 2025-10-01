@@ -1,26 +1,69 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { CreatePersonDto } from './dto/create-person.dto';
 import { UpdatePersonDto } from './dto/update-person.dto';
+import { Person } from './entities/person.entity';
 
 @Injectable()
 export class PersonService {
-  create(createPersonDto: CreatePersonDto) {
-    return 'This action adds a new person';
+  constructor(
+    @InjectRepository(Person)
+    private personRepository: Repository<Person>
+  ) {}
+
+  /**
+   * Finds a person by document type and number
+   * @param documentType Document type
+   * @param documentNumber Document number
+   * @returns Person if found, null otherwise
+   */
+  async findByDocument(documentNumber: string): Promise<Person> {
+    const person = await this.personRepository.findOne({
+      where: { documentNumber },
+    });
+
+    if (!person) {
+      throw new NotFoundException('Person not found');
+    }
+    return person;
   }
 
-  findAll() {
-    return `This action returns all person`;
+  /**
+   * Finds or creates a person
+   * @param dto Person creation data
+   * @returns Found or created person
+   */
+  async findOrCreate(dto: CreatePersonDto): Promise<Person> {
+    const person = await this.personRepository.findOne({
+      where: { documentNumber: dto.documentNumber },
+    });
+
+    if (person) {
+      return person;
+    }
+
+    const newPerson = this.personRepository.create(dto);
+    return this.personRepository.save(newPerson);
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} person`;
-  }
+  /**
+   * Updates person information if needed
+   * @param documentNumber Document number
+   * @param dto Person update data
+   * @returns Updated person
+   */
+  async updatePersonIfNeeded(documentNumber: string, dto: UpdatePersonDto): Promise<Person> {
+    const person = await this.personRepository.findOne({
+      where: { documentNumber },
+    });
 
-  update(id: number, updatePersonDto: UpdatePersonDto) {
-    return `This action updates a #${id} person`;
-  }
+    if (!person) {
+      throw new NotFoundException('Person not found');
+    }
 
-  remove(id: number) {
-    return `This action removes a #${id} person`;
+    // Update person properties if needed
+    const updatedPerson = Object.assign(person, dto);
+    return this.personRepository.save(updatedPerson);
   }
 }

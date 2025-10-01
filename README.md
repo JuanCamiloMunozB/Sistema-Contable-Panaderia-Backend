@@ -9,6 +9,61 @@
 - **Martín Gómez Caicedo** - [GitHub](https://github.com/Electromayonaise)
 - **Juan Camilo Muñoz** - [GitHub](https://github.com/JuanCamiloMunozB)
 
+## Informe - Se encuentra en [doc/informe.md](https://github.com/Computacion-3/taller-nest-bueno/tree/main/doc/informe.md) 
+## Video del deploy funcionando - Se encuentra en [doc/working deploy.mp4](https://github.com/Computacion-3/taller-nest-bueno/tree/main/doc/workingdeploy.mp4)
+
+## Instrucciones de ejecución 
+
+Dado que no utilizamos una base de datos levantada por docker, sino que usamos Supabase, para ejecutar el proyecto de manera local tendríamos que incluir instrucciones de como conectarse a una bd de supabase. Para evitarnos el inconveniente, incluimos las credenciales a nuestra bd en .env.example. Simplemente remover el .example
+
+Posteriormente, basta con ejecutar 
+
+```bash 
+npm install
+npm run start:dev
+```
+
+Para ejecutar las pruebas: 
+
+- Para las unitarias 
+
+```bash 
+npm run test
+```
+- Para las de integración 
+
+```bash 
+npm run test:e2e    
+```
+
+- Para las de postman (usando newman)
+
+```bash 
+npm i -g newman
+npm i -g newman-reporter-html
+
+newman run ".\Supabase-Auth+UsersE2E.postman_collection.json" --reporters "cli,html" --reporter-html-export ".\newman-report.html"
+```
+
+Esto mostrará los resultados en consola, y genera el archivo newman-report.html. Tener en cuenta que el servidor al que apunta esta colección es al despliegue de render. Si se desea probar local o si el despliegue falla, cambiar el baseUrl de 
+
+```json
+{
+      "key": "baseUrl",
+      "value": "https://aplanchados.onrender.com"
+    }
+```
+por 
+
+```json
+{
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    }
+```
+
+
+
 ## Necesidades del Sistema
 
 ### Registro de Entradas
@@ -23,7 +78,7 @@ Los empleados deben poder registrar todas las transacciones que resultan en ingr
   - Medio de pago utilizado (de una lista predefinida)
   - Valor de la transacción
   - Detalles adicionales relevantes (opcional)
-  - Concepto del ingreso (de venta u otros conceptos))
+  - Concepto del ingreso (de venta u otros conceptos)
   - id del empleado que realiza los registros (se deduce del empleado que haya iniciado sesion en else)
 
 ### Registro de Salidas
