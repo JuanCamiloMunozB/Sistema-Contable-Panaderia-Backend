@@ -3,8 +3,6 @@ import * as XLSX from 'xlsx';
 import { DailySummary } from '../reports/entities/daily-summary.entity';
 import { MonthlyReport } from '../reports/types/monthly-report.type';
 import { ExcelExportOptionsDto } from './dto/excel-export-options.dto';
-import { ExcelProcessResultDto } from './dto/excel-process-result.dto';
-import { ExcelValidationResultDto } from './dto/excel-validation-result.dto';
 
 @Injectable()
 export class ExcelService {
@@ -246,25 +244,5 @@ export class ExcelService {
     }
 
     return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
-  }
-
-  /**
-   * Processes an uploaded Excel buffer and returns a parsed structure suitable to create summaries
-   * @param fileBuffer Buffer
-   * @returns Promise<ExcelProcessResultDto>
-   */
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  processUploadedExcel(_fileBuffer: Buffer): Promise<ExcelProcessResultDto> {
-    return Promise.reject(new Error('Not implemented'));
-  }
-
-  /**
-   * Validates the uploaded Excel (structure, required columns, types) and returns validation results
-   * @param fileBuffer Buffer
-   * @returns Promise<ExcelValidationResultDto>
-   */
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  validateExcel(_fileBuffer: Buffer): Promise<ExcelValidationResultDto> {
-    return Promise.reject(new Error('Not implemented'));
   }
 }

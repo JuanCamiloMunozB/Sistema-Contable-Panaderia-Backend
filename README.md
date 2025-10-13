@@ -9,60 +9,67 @@
 - **Martín Gómez Caicedo** - [GitHub](https://github.com/Electromayonaise)
 - **Juan Camilo Muñoz** - [GitHub](https://github.com/JuanCamiloMunozB)
 
-## Informe - Se encuentra en [doc/informe.md](https://github.com/Computacion-3/taller-nest-bueno/tree/main/doc/informe.md) 
+## Informe - Se encuentra en [doc/informe.md](doc/informe.md)
+
 ## Video del deploy funcionando - Se encuentra en [doc/working deploy.mp4](https://github.com/Computacion-3/taller-nest-bueno/tree/main/doc/workingdeploy.mp4)
 
-## Instrucciones de ejecución 
+## Instrucciones de ejecución
 
 Dado que no utilizamos una base de datos levantada por docker, sino que usamos Supabase, para ejecutar el proyecto de manera local tendríamos que incluir instrucciones de como conectarse a una bd de supabase. Para evitarnos el inconveniente, incluimos las credenciales a nuestra bd en .env.example. Simplemente remover el .example
 
-Posteriormente, basta con ejecutar 
+Posteriormente, basta con ejecutar
 
-```bash 
+```bash
 npm install
 npm run start:dev
 ```
 
-Para ejecutar las pruebas: 
+Para ejecutar las pruebas:
 
-- Para las unitarias 
+- Para las unitarias
 
-```bash 
+```bash
 npm run test
 ```
-- Para las de integración 
 
-```bash 
-npm run test:e2e    
+- Para las de integración
+
+```bash
+npm run test:e2e
 ```
 
 - Para las de postman (usando newman)
 
-```bash 
+```bash
 npm i -g newman
 npm i -g newman-reporter-html
 
 newman run ".\Supabase-Auth+UsersE2E.postman_collection.json" --reporters "cli,html" --reporter-html-export ".\newman-report.html"
 ```
 
-Esto mostrará los resultados en consola, y genera el archivo newman-report.html. Tener en cuenta que el servidor al que apunta esta colección es al despliegue de render. Si se desea probar local o si el despliegue falla, cambiar el baseUrl de 
+Esto mostrará los resultados en consola, y genera el archivo newman-report.html. Tener en cuenta que el servidor al que apunta esta colección es al despliegue de render. Si se desea probar local o si el despliegue falla, cambiar el baseUrl de
 
 ```json
 {
-      "key": "baseUrl",
-      "value": "https://aplanchados.onrender.com"
-    }
+  "key": "baseUrl",
+  "value": "https://aplanchados.onrender.com"
+}
 ```
-por 
+
+por
 
 ```json
 {
-      "key": "baseUrl",
-      "value": "http://localhost:3000"
-    }
+  "key": "baseUrl",
+  "value": "http://localhost:3000"
+}
 ```
 
+Aunque las pruebas de postman están pensadas para correr sobre el despliegue, ya que los datos de los usuarios están desplegados en supabase, si se desea probar de forma local, se puede utilizar el script seed.ts que se encuentra en src/scripts/seed.ts. Este script llena la base de datos con los conceptos, métodos de pago y usuarios necesarios para probar la aplicación. Para ejecutarlo, pruebe el siguiente comando:
 
+```bash
+npx ts-node src/scripts/seed.ts
+```
 
 ## Necesidades del Sistema
 
@@ -135,3 +142,7 @@ El sistema debe generar un resumen diario que consolide toda la actividad financ
   - En caso de registrar un movimiento individual, el movimiento se asocia al usario que lo registra
 
 Este sistema de gestión y registro de ventas no solo servirá como una herramienta invaluable para el control financiero interno de AplanchadosConAmor, sino que también demostrará su compromiso continuo con la calidad, la transparencia y la eficiencia en todas sus operaciones comerciales.
+
+```
+
+```

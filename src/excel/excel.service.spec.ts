@@ -351,11 +351,4 @@ describe('ExcelService', () => {
       expect(wb.SheetNames).not.toContain('Daily Reports');
     });
   });
-
-  describe('validateExcel', () => {
-    it('should throw not implemented error', async () => {
-      const buffer = Buffer.from('test');
-      await expect(service.validateExcel(buffer)).rejects.toThrow('Not implemented');
-    });
-  });
 });
