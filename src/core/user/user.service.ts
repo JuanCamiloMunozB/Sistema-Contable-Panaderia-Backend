@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -44,6 +45,9 @@ export class UserService {
     // Validar rol
     const role = await this.roleRepo.findOne({ where: { id: dto.roleId } });
     if (!role) throw new NotFoundException('Role not found');
+
+    const existingUser = await this.userRepo.findOne({ where: { username: dto.username } });
+    if (existingUser) throw new ConflictException('Username already exists');
 
     // Crear en Supabase (admin)
     const { data, error } = await this.supabase.auth.admin.createUser({

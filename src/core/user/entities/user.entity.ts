@@ -25,7 +25,7 @@ export class User {
   lastName: string;
 
   // username será el email con el que el usuario inicia sesión en Supabase
-  @Column()
+  @Column({ unique: true })
   username: string;
 
   // UID (UUID) del usuario en Supabase Auth

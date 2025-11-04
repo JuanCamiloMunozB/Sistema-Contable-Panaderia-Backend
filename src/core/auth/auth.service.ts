@@ -47,7 +47,7 @@ export class AuthService {
   /**
    * Logs in a user using Supabase Auth and returns tokens.
    */
-  async login(dto: LoginDto): Promise<{ accessToken: string; refreshToken?: string }> {
+  async login(dto: LoginDto) {
     const { data, error } = await this.supabase.auth.signInWithPassword({
       email: dto.username,
       password: dto.password,
@@ -56,9 +56,22 @@ export class AuthService {
       this.logger.warn({ where: 'auth.login', supabaseError: error, hasSession: !!data?.session });
       throw new UnauthorizedException('Invalid credentials');
     }
+
+    const user = await this.userRepo.findOne({
+      where: { authUserId: data.user.id },
+      relations: { role: { privileges: true } },
+    });
+
     return {
       accessToken: data.session.access_token,
       refreshToken: data.session.refresh_token ?? undefined,
+      user: {
+        id: user?.id,
+        name: user?.name,
+        lastName: user?.lastName,
+        username: user?.username,
+        role: user?.role,
+      },
     };
   }
 
