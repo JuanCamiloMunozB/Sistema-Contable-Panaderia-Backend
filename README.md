@@ -9,7 +9,7 @@
 - **Martín Gómez Caicedo** - [GitHub](https://github.com/Electromayonaise)
 - **Juan Camilo Muñoz** - [GitHub](https://github.com/JuanCamiloMunozB)
 
-## Informe - Se encuentra en [doc/informe.md](doc/informe.md)
+## Informe - Se encuentra en [doc/informe.md](doc/Informe.md)
 
 ## Video del deploy funcionando - Se encuentra en [doc/working deploy.mp4](https://github.com/Computacion-3/taller-nest-bueno/tree/main/doc/workingdeploy.mp4)
 
