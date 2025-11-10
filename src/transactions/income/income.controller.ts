@@ -54,12 +54,18 @@ export class IncomeController {
   }
 
   @Get()
-  @RequirePrivileges('VIEW_ALL_TRANSACTIONS')
+  @RequirePrivileges('VIEW_OWN_TRANSACTIONS')
   @ApiOperation({ summary: 'Listar ingresos (con filtros/paginación)' })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'size', required: false, type: Number })
   @ApiOkResponse({ description: 'Lista de ingresos' })
-  findAll(@Query() filter: IncomeFilterDto) {
+  findAll(
+    @Query() filter: IncomeFilterDto,
+    @CurrentUser() user: { id: number; privileges: string[] }
+  ) {
+    if (!user.privileges.includes('VIEW_ALL_TRANSACTIONS')) {
+      filter.userId = user.id;
+    }
     return this.incomeService.findAll(filter);
   }
 
@@ -70,7 +76,8 @@ export class IncomeController {
   @ApiOkResponse({ description: 'Totales de ingresos para la fecha' })
   @ApiBadRequestResponse({ description: 'Invalid date format' })
   getTotals(@Query('date') dateString: string) {
-    const date = new Date(dateString);
+    const [year, month, day] = dateString.split('-').map(Number);
+    const date = new Date(year, month - 1, day);
     if (isNaN(date.getTime())) {
       throw new BadRequestException('Invalid date format. Use YYYY-MM-DD format.');
     }

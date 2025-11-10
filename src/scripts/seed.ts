@@ -66,6 +66,22 @@ async function runSeed() {
     await dataSource.initialize();
     console.log('Conexión a la base de datos establecida');
 
+    // Construir lista de tablas existentes según TypeORM
+    const tablePaths = dataSource.entityMetadatas.map((m) => m.tablePath); // ej: 'public.users' o 'users'
+    const quote = (path: string) => {
+      const parts = path.includes('.') ? path.split('.') : ['public', path];
+      return `"${parts[0]}"."${parts[1]}"`;
+    };
+    const quotedTables = tablePaths.map(quote);
+
+    // Evitar TRUNCATE vacío
+    if (quotedTables.length > 0) {
+      const truncateSql = `TRUNCATE TABLE ${quotedTables.join(', ')} RESTART IDENTITY CASCADE`;
+      await dataSource.query(truncateSql);
+      console.log('Tablas truncadas y secuencias reiniciadas:', quotedTables.join(', '));
+    } else {
+      console.log('No se detectaron tablas para truncar.');
+    }
     // Obtener los repositorios
     const roleRepository = dataSource.getRepository(Role);
     const privilegeRepository = dataSource.getRepository(Privilege);
@@ -79,7 +95,11 @@ async function runSeed() {
 
     // 1. Insertar roles
     console.log('Insertando roles...');
-    const roles = [{ name: 'admin' }, { name: 'manager' }, { name: 'employee' }];
+    const roles = [
+      { id: 1, name: 'admin' },
+      { id: 2, name: 'manager' },
+      { id: 3, name: 'employee' },
+    ];
 
     const savedRoles: Role[] = [];
     for (const roleData of roles) {
@@ -100,14 +120,14 @@ async function runSeed() {
     // 2. Insertar privilegios
     console.log('Insertando privilegios...');
     const privileges = [
-      { name: 'MANAGE_USERS' },
-      { name: 'CREATE_TRANSACTIONS' },
-      { name: 'EDIT_TRANSACTIONS' },
-      { name: 'DELETE_TRANSACTIONS' },
-      { name: 'VIEW_OWN_TRANSACTIONS' },
-      { name: 'VIEW_ALL_TRANSACTIONS' },
-      { name: 'VIEW_REPORTS' },
-      { name: 'EXPORT_REPORTS' },
+      { id: 1, name: 'MANAGE_USERS' },
+      { id: 2, name: 'CREATE_TRANSACTIONS' },
+      { id: 3, name: 'EDIT_TRANSACTIONS' },
+      { id: 4, name: 'DELETE_TRANSACTIONS' },
+      { id: 5, name: 'VIEW_OWN_TRANSACTIONS' },
+      { id: 6, name: 'VIEW_ALL_TRANSACTIONS' },
+      { id: 7, name: 'VIEW_REPORTS' },
+      { id: 8, name: 'EXPORT_REPORTS' },
     ];
 
     const savedPrivileges: Privilege[] = [];
@@ -241,9 +261,9 @@ async function runSeed() {
     // 5. Insertar conceptos de ingresos
     console.log('Insertando conceptos de ingresos...');
     const incomeConcepts = [
-      { description: 'Ventas de productos' },
-      { description: 'Comisiones' },
-      { description: 'Alquiler de equipos' },
+      { id: 1, description: 'Ventas de productos' },
+      { id: 2, description: 'Comisiones' },
+      { id: 3, description: 'Alquiler de equipos' },
     ];
 
     for (const conceptData of incomeConcepts) {
@@ -262,9 +282,9 @@ async function runSeed() {
     // 6. Insertar conceptos de gastos
     console.log('Insertando conceptos de gastos...');
     const expenseConcepts = [
-      { description: 'Insumos' },
-      { description: 'Salida de Gerencia' },
-      { description: 'Gastos operativos cotidianos' },
+      { id: 1, description: 'Insumos' },
+      { id: 2, description: 'Salida de Gerencia' },
+      { id: 3, description: 'Gastos operativos cotidianos' },
     ];
 
     for (const conceptData of expenseConcepts) {
@@ -283,12 +303,12 @@ async function runSeed() {
     // 7. Insertar métodos de pago
     console.log('Insertando métodos de pago...');
     const paymentMethods = [
-      { description: 'Efectivo' },
-      { description: 'Transferencia bancaria' },
-      { description: 'Tarjeta débito' },
-      { description: 'Tarjeta crédito' },
-      { description: 'Nequi' },
-      { description: 'Daviplata' },
+      { id: 1, description: 'Efectivo' },
+      { id: 2, description: 'Transferencia bancaria' },
+      { id: 3, description: 'Tarjeta débito' },
+      { id: 4, description: 'Tarjeta crédito' },
+      { id: 5, description: 'Nequi' },
+      { id: 6, description: 'Daviplata' },
     ];
 
     for (const methodData of paymentMethods) {
@@ -306,7 +326,10 @@ async function runSeed() {
 
     // 8. Insertar tipos de pago
     console.log('Insertando tipos de pago...');
-    const paymentTypes = [{ description: 'Contado' }, { description: 'Crédito' }];
+    const paymentTypes = [
+      { id: 1, description: 'Contado' },
+      { id: 2, description: 'Crédito' },
+    ];
 
     for (const typeData of paymentTypes) {
       const existingType = await paymentTypeRepository.findOne({
