@@ -259,6 +259,15 @@ export class IncomeService {
           name,
         });
       }
+    } else {
+      // Si no se proporciona persona en el DTO, desvincularla
+      await this.incomeRepository
+        .createQueryBuilder()
+        .update(Income)
+        .set({ person: () => 'NULL' })
+        .where('id = :id', { id: income.id })
+        .execute();
+      income.person = null;
     }
 
     if (dto.incomeConceptCode) {

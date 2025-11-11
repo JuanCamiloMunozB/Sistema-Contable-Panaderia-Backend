@@ -85,7 +85,7 @@ export class IncomeController {
   }
 
   @Get(':id')
-  @RequirePrivileges('VIEW_OWN_TRANSACTIONS', 'VIEW_ALL_TRANSACTIONS')
+  @RequirePrivileges('VIEW_OWN_TRANSACTIONS')
   @ApiOperation({ summary: 'Obtener ingreso por id' })
   @ApiParam({ name: 'id', type: Number })
   @ApiOkResponse({ description: 'Detalle del ingreso' })

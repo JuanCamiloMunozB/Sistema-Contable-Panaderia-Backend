@@ -262,6 +262,15 @@ export class ExpenseService {
           name,
         });
       }
+    } else {
+      // Si no se proporciona persona en el DTO, desvincularla
+      await this.expenseRepository
+        .createQueryBuilder()
+        .update(Expense)
+        .set({ person: () => 'NULL' })
+        .where('id = :id', { id: expense.id })
+        .execute();
+      expense.person = null;
     }
 
     if (dto.expenseConceptCode) {

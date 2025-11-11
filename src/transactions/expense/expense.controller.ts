@@ -85,7 +85,7 @@ export class ExpenseController {
   }
 
   @Get(':id')
-  @RequirePrivileges('VIEW_OWN_TRANSACTIONS', 'VIEW_ALL_TRANSACTIONS')
+  @RequirePrivileges('VIEW_OWN_TRANSACTIONS')
   @ApiOperation({ summary: 'Obtener gasto por id' })
   @ApiParam({ name: 'id', type: Number })
   @ApiOkResponse({ description: 'Detalle del gasto' })

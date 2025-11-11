@@ -22,7 +22,7 @@ export class Expense {
 
   @ManyToOne(() => Person, (person) => person.incomes, { nullable: true })
   @JoinColumn({ name: 'person_document_number' })
-  person?: Person;
+  person?: Person | null;
 
   @ManyToOne(() => PaymentMethod, (paymentMethod) => paymentMethod.incomes)
   @JoinColumn({ name: 'payment_method_code' })
