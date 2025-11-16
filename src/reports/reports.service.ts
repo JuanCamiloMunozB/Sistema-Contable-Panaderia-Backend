@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Repository } from 'typeorm';
+import { Between, LessThan, Repository } from 'typeorm';
 import { isValidDateString } from '../common/utils/date.utils';
 import { ExpenseService } from '../transactions/expense/expense.service';
 import { IncomeService } from '../transactions/income/income.service';
@@ -17,7 +17,6 @@ export class ReportsService {
     private readonly expenseService: ExpenseService
   ) {}
 
-  /** Helper: convierte Date|string|number a 'YYYY-MM-DD' de forma segura */
   private toISODateSafely(d: unknown): string {
     if (d instanceof Date) return d.toISOString().split('T')[0];
     if (typeof d === 'string') {
@@ -39,17 +38,11 @@ export class ReportsService {
     return '';
   }
 
-  /** Helper: construye Date local a partir de 'YYYY-MM-DD' */
   private buildLocalDate(date: string): Date {
     const [y, m, d] = date.split('-').map(Number);
     return new Date(y, m - 1, d);
   }
 
-  /**
-   * Obtiene el reporte diario para una fecha (YYYY-MM-DD),
-   * siempre recalculando para reflejar los movimientos actuales.
-   * Ya no borra el DailySummary, solo lo actualiza o lo crea.
-   */
   async getOrCreateDailySummary(date: string): Promise<DailySummary> {
     if (!isValidDateString(date)) {
       throw new BadRequestException('Invalid date format. Use YYYY-MM-DD.');
@@ -57,9 +50,6 @@ export class ReportsService {
     return this.calculateDailySummary(date);
   }
 
-  /**
-   * Reporte mensual consolidado
-   */
   async getMonthlyReport(year: number, month: number): Promise<MonthlyReport> {
     if (!Number.isInteger(year) || year <= 0) {
       throw new BadRequestException('Invalid year. Use a positive integer.');
@@ -113,7 +103,7 @@ export class ReportsService {
       };
     }
 
-    const report: MonthlyReport = {
+    return {
       month,
       year,
       totalIncome,
@@ -125,14 +115,8 @@ export class ReportsService {
       bestDay,
       worstDay,
     };
-
-    return report;
   }
 
-  /**
-   * Recalcula un reporte diario existente.
-   * Igual que getOrCreateDailySummary pero por si tienes un endpoint explícito.
-   */
   async recalculateDailyReport(date: string): Promise<DailySummary> {
     if (!isValidDateString(date)) {
       throw new BadRequestException('Invalid date format. Use YYYY-MM-DD.');
@@ -141,9 +125,8 @@ export class ReportsService {
   }
 
   /**
-   * Calcula (o recalcula) y guarda un reporte diario.
-   * Hace upsert: si existe DailySummary para esa fecha, lo actualiza;
-   * si no existe, lo crea.
+   * Cálculo principal del daily summary.
+   * Aquí está la mejora del initialBalance.
    */
   private async calculateDailySummary(date: string): Promise<DailySummary> {
     if (!isValidDateString(date)) {
@@ -166,35 +149,27 @@ export class ReportsService {
       .filter((i) => i.paymentType?.code === 2)
       .reduce((sum, i) => sum + i.value, 0);
 
-    const previousDate = new Date(targetDate);
-    previousDate.setDate(previousDate.getDate() - 1);
+    // ---------------------------
+    // 🔥 MEJORA IMPORTANTE:
+    // Buscar el último daily summary ANTES del día actual
+    // ---------------------------
+    const previousSummary = await this.dailySummaryRepository.findOne({
+      where: { date: LessThan(targetDate) },
+      order: { date: 'DESC' },
+    });
 
-    let initialBalance = 0;
-    try {
-      const previousSummary = await this.dailySummaryRepository.findOne({
-        where: { date: previousDate },
-      });
-      initialBalance = previousSummary?.finalBalance || 0;
-    } catch {
-      initialBalance = 0;
-    }
+    const initialBalance = previousSummary ? previousSummary.finalBalance : 0;
 
     const finalBalance = initialBalance + totalIncome - totalExpenses;
     const totalProfit = totalIncome - totalExpenses;
 
-    // Buscar si ya existe resumen para ese día
     let dailySummary = await this.dailySummaryRepository.findOne({
       where: { date: targetDate },
-      relations: {
-        incomes: true,
-        expenses: true,
-      },
+      relations: { incomes: true, expenses: true },
     });
 
     if (!dailySummary) {
-      dailySummary = this.dailySummaryRepository.create({
-        date: targetDate,
-      });
+      dailySummary = this.dailySummaryRepository.create({ date: targetDate });
     }
 
     dailySummary.initialBalance = initialBalance;
@@ -210,7 +185,6 @@ export class ReportsService {
     return await this.dailySummaryRepository.save(dailySummary);
   }
 
-  /** Job nocturno para generar faltantes */
   @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
   async handleDailySummaryJob() {
     try {
@@ -221,6 +195,7 @@ export class ReportsService {
       const existing = await this.dailySummaryRepository.findOne({
         where: { date: yesterday },
       });
+
       if (!existing) {
         console.log(`Generating daily summary for ${yesterdayStr}`);
         await this.calculateDailySummary(yesterdayStr);
